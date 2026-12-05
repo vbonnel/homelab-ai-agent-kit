@@ -320,6 +320,7 @@ Nothing was merged. Claude must update the work copy with the latest project fir
     ( cd "$main" && ./scripts/after-merge.sh ) || warn "scripts/after-merge.sh reported a problem (see above)."
   fi
   keep_runs "$main" "$wt" "$name"
+  review_drop "$main" "$name"
   port_free "$wt"
   git -C "$main" worktree unlock "$wt" >/dev/null 2>&1
   git -C "$main" worktree remove --force "$wt" >/dev/null 2>&1 || rm -rf "$wt"
@@ -332,6 +333,40 @@ Nothing was merged. Claude must update the work copy with the latest project fir
   say "UNDO: ask Claude \"undo the last feature\" (it will run: git revert -m 1 $hash)"
 }
 
+# ----------------------------------------------------------------- review ---
+# The "Changes waiting" page of a work copy (lib/review-page.mjs): summary, steps to try,
+# screenshots, review, tests and the changes, for the owner to read before the merge question.
+review_url() { # $1=real project $2=name: the page's address (docs website) or its file
+  load_project_conf "$1"
+  if [ -f "$1/$DOCS_DIR/package.json" ]; then printf '%s/_kit/review/%s/\n' "$(cd "$1" && cmd_docs_url)" "$2"
+  else printf '%s/.kit/review/%s/index.html\n' "$1" "$2"; fi
+}
+
+cmd_review() {
+  need_repo
+  local raw="${1:-}" name main wt
+  main="$(main_root)"
+  if [ -z "$raw" ]; then
+    in_workcopy || die "Usage: kit review <name> (or run it inside a work copy)"
+    raw="$(basename "$(here_root)")"
+  fi
+  name="$(clean_name "$raw")"; wt="$main/.claude/worktrees/$name"
+  [ -d "$wt" ] || die "No work copy named '$name'. See: kit status"
+  command -v node >/dev/null || die "node is needed for the review page."
+  exclude_add ".kit/"
+  node "$KIT_DIR/lib/review-page.mjs" build "$wt" "$name" "$main" >/dev/null || die "Could not make the review page."
+  local url; url="$(review_url "$main" "$name")"
+  say "REVIEW PAGE: $url"
+  say "    (every change waiting: ${url%/"$name"/*}/)"
+}
+
+review_drop() { # $1=real project $2=name: keep the page with the run logs, off the waiting list
+  local d="$1/.kit/review/$2"
+  [ -d "$d" ] || return 0
+  mkdir -p "$1/.kit/runs/$2" && rm -rf "$1/.kit/runs/$2/review" && mv "$d" "$1/.kit/runs/$2/review"
+  node "$KIT_DIR/lib/review-page.mjs" index "$1" >/dev/null 2>&1 || true
+}
+
 # ---------------------------------------------------------------- discard ---
 cmd_discard() {
   need_repo
@@ -342,6 +377,7 @@ cmd_discard() {
   case "$(pwd -P)/" in "$(readlink -f "$wt")/"*) die "Leave the work copy first (ExitWorktree keep).";; esac
   branch="$(git -C "$wt" symbolic-ref --short -q HEAD || true)"
   keep_runs "$main" "$wt" "$name"
+  review_drop "$main" "$name"
   port_free "$wt"
   git -C "$main" worktree unlock "$wt" >/dev/null 2>&1
   git -C "$main" worktree remove --force "$wt" >/dev/null 2>&1 || rm -rf "$wt"
@@ -672,6 +708,7 @@ case "$sub" in
   start) cmd_start "$@";;
   status) cmd_status "$@";;
   ports) cmd_ports "$@";;
+  review) cmd_review "$@";;
   save) cmd_save "$@";;
   test) cmd_test "$@";;
   diff) cmd_diff "$@";;

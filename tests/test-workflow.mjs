@@ -116,3 +116,111 @@ test('ports: the test.sh template uses KIT_PORT_BASE', () => {
   const t = read('claude/skills/init-project/templates/scripts/test.sh');
   assert.match(t, /\$\{KIT_PORT_BASE:-\d+\}/);
 });
+
+// ------------------------------------------------------------------- review page ---
+
+const review = () => import('../lib/review-page.mjs');
+
+const SPEC = `# Weekend first: page order
+
+Status: ready to merge
+Size: small
+
+## Goal
+A switch puts the **weekend** first.
+
+## Try it (for the owner, 1-2 minutes, on the real app after the merge)
+1. Open Preview.
+2. Pick \`Weekend first\`: the weekend is page 1.
+
+## Review
+- Fixed: one Important finding.
+`;
+
+test('review page: spec sections, steps, shots, escaping', async () => {
+  const { specSections, renderReviewPage, mdLite, escapeHtml } = await review();
+  const s = specSections(SPEC);
+  assert.equal(s.title, 'Weekend first: page order');
+  assert.equal(s.status, 'ready to merge');
+  assert.match(s.goal, /weekend/);
+  assert.match(s.tryIt, /Open Preview/);
+  assert.equal(escapeHtml('<a href="x">&</a>'), '&lt;a href=&quot;x&quot;&gt;&amp;&lt;/a&gt;');
+  assert.match(mdLite('1. Open\n2. Pick `x`'), /<ol>\s*<li>Open<\/li>\s*<li>Pick <code>x<\/code><\/li>\s*<\/ol>/);
+  const html = renderReviewPage({
+    name: 'weekend-first', spec: s, stat: ' a.ts | 2 +-', tests: 'All tests passed.',
+    diff: 'diff --git a/a.ts b/a.ts\n--- a/a.ts\n+++ b/a.ts\n@@ -1 +1 @@\n-old\n+<script>alert(1)</script>\n',
+    shots: ['preview-desktop.png', 'preview-phone.png'], when: '2026-12-05 10:00',
+  });
+  assert.match(html, /<meta name="viewport"/);
+  assert.match(html, /<strong>weekend<\/strong>/);
+  assert.match(html, /<li>Open Preview.<\/li>/);
+  assert.match(html, /<img src="preview-phone.png"/);
+  assert.match(html, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
+  assert.doesNotMatch(html, /<script>alert/);
+  assert.match(html, /<details[^>]*><summary>a\.ts/);
+});
+
+test('review page: a small spec without steps, a huge diff is cut', async () => {
+  const { specSections, renderReviewPage, DIFF_LIMIT } = await review();
+  assert.equal(DIFF_LIMIT, 300 * 1024);
+  const s = specSections('# Tiny fix\n\nStatus: building\n\n## Goal\nFix it.\n');
+  const big = 'diff --git a/b.txt b/b.txt\n' + '+x'.repeat(200 * 1024) + '\n';
+  const html = renderReviewPage({ name: 'tiny', spec: s, stat: '', diff: big, shots: [], tests: '', when: 'now' });
+  assert.match(html, /No steps written yet\./);
+  assert.match(html, /not shown \(over 300 KB\)/);
+  assert.ok(html.length < 330 * 1024);
+});
+
+test('kit review: writes the page and the waiting list; discard keeps it with the run logs', () => {
+  const p = project();
+  p.kit(['start', 'weekend-first']);
+  const W = p.wt('weekend-first');
+  mkdirSync(join(W, 'specs'), { recursive: true });
+  writeFileSync(join(W, 'specs/weekend-first.md'), SPEC);
+  writeFileSync(join(W, 'app.txt'), 'hello <b>weekend</b>\n');
+  assert.equal(p.kit(['save', 'build'], W).status, 0);
+  mkdirSync(join(W, '.kit/shots'), { recursive: true });
+  writeFileSync(join(W, '.kit/shots/preview-phone.png'), 'png');
+  const r = p.kit(['review'], W);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /^REVIEW PAGE: /m);
+  const page = readFileSync(join(p.P, '.kit/review/weekend-first/index.html'), 'utf8');
+  assert.match(page, /Weekend first: page order/);
+  assert.match(page, /hello &lt;b&gt;weekend&lt;\/b&gt;/);
+  assert.ok(existsSync(join(p.P, '.kit/review/weekend-first/preview-phone.png')));
+  assert.match(readFileSync(join(p.P, '.kit/review/index.html'), 'utf8'), /href="weekend-first\/"/);
+
+  assert.equal(p.kit(['discard', 'weekend-first']).status, 0);
+  assert.equal(existsSync(join(p.P, '.kit/review/weekend-first')), false);
+  assert.ok(existsSync(join(p.P, '.kit/runs/weekend-first/review/index.html')));
+  assert.doesNotMatch(readFileSync(join(p.P, '.kit/review/index.html'), 'utf8'), /weekend-first/);
+});
+
+test('docs server: serves .kit/review at /_kit/review/, nothing else of the project', async () => {
+  const { startDocsServer } = await import('../lib/docs-serve.mjs');
+  const p = project();
+  mkdirSync(join(p.P, 'docs/dist'), { recursive: true });
+  writeFileSync(join(p.P, 'docs/dist/index.html'), '<p>docs</p>');
+  mkdirSync(join(p.P, '.kit/review/x'), { recursive: true });
+  writeFileSync(join(p.P, '.kit/review/index.html'), '<p>waiting list</p>');
+  writeFileSync(join(p.P, '.kit/review/x/index.html'), '<p>page x</p>');
+  writeFileSync(join(p.P, '.kit/secret.txt'), 'no');
+  const server = startDocsServer(join(p.P, 'docs/dist'), 31570, { host: '127.0.0.1' });
+  await new Promise((ok) => server.on('listening', ok));
+  const get = (path) => fetch(`http://127.0.0.1:31570${path}`, { redirect: 'manual' });
+  try {
+    assert.match(await (await get('/')).text(), /docs/);
+    assert.match(await (await get('/_kit/review/')).text(), /waiting list/);
+    const x = await get('/_kit/review/x/');
+    assert.equal(x.status, 200);
+    assert.match(await x.text(), /page x/);
+    const noSlash = await get('/_kit/review/x');
+    assert.equal(noSlash.status, 301);
+    assert.equal(noSlash.headers.get('location'), '/_kit/review/x/');
+    assert.equal((await get('/_kit/review/../secret.txt')).status, 404);
+    assert.equal((await get('/_kit/review/%2e%2e/secret.txt')).status, 404);
+    assert.equal((await get('/_kit/review/nope/')).status, 404);
+  } finally {
+    server.close();
+  }
+});
