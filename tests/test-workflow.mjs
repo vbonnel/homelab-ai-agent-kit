@@ -259,3 +259,29 @@ test('kit shots: without Playwright it says how to set it up (exit 3)', () => {
   assert.equal(r.status, 3, r.stdout + r.stderr);
   assert.match(r.stdout + r.stderr, /kit shots setup/);
 });
+
+// ------------------------------------------------------------------- reviewer agents ---
+
+const AGENTS = ['kit-product-reviewer', 'kit-architect-reviewer', 'kit-qa-reviewer'];
+
+test('reviewer agents: read-only, Sonnet, short answers in the agreed format', () => {
+  for (const name of AGENTS) {
+    const text = read('claude/agents', `${name}.md`);
+    const front = (text.match(/^---\n([\s\S]*?)\n---\n/) || [])[1] || '';
+    assert.match(front, new RegExp(`^name: ${name}$`, 'm'), name);
+    assert.match(front, /^description: .{40,}$/m, name);
+    assert.match(front, /^tools: Read, Grep, Glob$/m, name);
+    assert.match(front, /^model: sonnet$/m, name);
+    for (const word of ['MUST FIX:', 'QUESTION FOR OWNER:', 'OPTIONS:', 'SUGGEST:', '15 lines']) {
+      assert.ok(text.includes(word), `${name}: ${word}`);
+    }
+  }
+});
+
+test('install.sh links the reviewer agents, uninstall removes them, kit doctor checks them', () => {
+  const sh = read('install.sh');
+  assert.match(sh, /"\$KIT_DIR"\/claude\/agents\/\*\.md/);
+  assert.match(sh, /ln -sfn "\$a" "\$target"/);
+  assert.match(sh, /removed agent/);
+  assert.match(read('bin/kit'), /reviewer agents linked/);
+});

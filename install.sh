@@ -32,6 +32,10 @@ if [ $UNINSTALL -eq 1 ]; then
   for s in feature init-project consult; do
     [ -L "$CLAUDE_DIR/skills/$s" ] && rm "$CLAUDE_DIR/skills/$s" && ok "removed skill /$s"
   done
+  for f in "$CLAUDE_DIR"/agents/*.md; do
+    [ -L "$f" ] || continue
+    case "$(readlink "$f")" in "$KIT_DIR"/*) rm "$f" && ok "removed agent $(basename "$f" .md)";; esac
+  done
   for b in kit consult; do
     [ -L "/usr/local/bin/$b" ] && $SUDO rm "/usr/local/bin/$b" && ok "removed command $b"
   done
@@ -135,6 +139,14 @@ for s in feature init-project consult; do
   target="$CLAUDE_DIR/skills/$s"
   if [ -e "$target" ] && [ ! -L "$target" ]; then mv "$target" "$target.bak-$(date +%s)"; warn "moved your old '$s' skill aside"; fi
   ln -sfn "$KIT_DIR/claude/skills/$s" "$target" && ok "skill /$s"
+done
+# Read-only reviewer agents used by /feature's team check (one link per agent: yours are kept)
+mkdir -p "$CLAUDE_DIR/agents"
+for a in "$KIT_DIR"/claude/agents/*.md; do
+  [ -f "$a" ] || continue
+  target="$CLAUDE_DIR/agents/$(basename "$a")"
+  if [ -e "$target" ] && [ ! -L "$target" ]; then mv "$target" "$target.bak-$(date +%s)"; warn "moved your old '$(basename "$a" .md)' agent aside"; fi
+  ln -sfn "$a" "$target" && ok "agent $(basename "$a" .md)"
 done
 touch "$CLAUDE_DIR/CLAUDE.md"
 if grep -qxF "$IMPORT_LINE" "$CLAUDE_DIR/CLAUDE.md"; then ok "global rules already linked in ~/.claude/CLAUDE.md"

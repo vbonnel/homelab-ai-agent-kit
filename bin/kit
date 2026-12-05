@@ -671,6 +671,9 @@ cmd_doctor() {
   chk "/feature skill linked" "test -f $HOME/.claude/skills/feature/SKILL.md" "run install.sh"
   chk "/init-project skill linked" "test -f $HOME/.claude/skills/init-project/SKILL.md" "run install.sh"
   chk "/consult skill linked" "test -f $HOME/.claude/skills/consult/SKILL.md" "run install.sh"
+  chk "reviewer agents linked (team check)" "test -f $HOME/.claude/agents/kit-product-reviewer.md && test -f $HOME/.claude/agents/kit-architect-reviewer.md && test -f $HOME/.claude/agents/kit-qa-reviewer.md" "run install.sh"
+  if [ -d "$KIT_STATE_DIR/shots/node_modules/playwright-core" ]; then ok "screenshot tool: the kit's copy (kit shots)"
+  else say "  [i]  screenshot tool: the project's own Playwright, or run: kit shots setup"; fi
   if in_repo; then
     local main; main="$(main_root)"
     say "Project: $main"
