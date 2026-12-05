@@ -105,6 +105,15 @@ test('ports: a stale entry is reused, a busy block is skipped', async () => {
   }
 });
 
+test('ports: an entry still being written (empty) is never taken', () => {
+  const p = project();
+  mkdirSync(p.registry, { recursive: true });
+  writeFileSync(join(p.registry, '31000'), '');
+  p.kit(['start', 'one']);
+  assert.equal(baseOf(p.wt('one')), '31100');
+  assert.equal(readFileSync(join(p.registry, '31000'), 'utf8'), '');
+});
+
 test('ports: kit ports in the real project says it has none', () => {
   const p = project();
   const r = p.kit(['ports']);

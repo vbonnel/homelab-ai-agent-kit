@@ -70,7 +70,8 @@ port_alloc() { # $1=work copy folder -> prints the block's first port
     f="$reg/$base"
     if [ -e "$f" ]; then
       owner="$(head -n1 "$f" 2>/dev/null)"
-      [ -n "$owner" ] && [ -d "$owner" ] && continue
+      [ -z "$owner" ] && continue                  # being written by another `kit start` right now
+      [ -d "$owner" ] && continue
       [ "$(head -n1 "$f" 2>/dev/null)" = "$owner" ] && rm -f "$f"   # stale: its work copy is gone
     fi
     port_busy "$base" && continue

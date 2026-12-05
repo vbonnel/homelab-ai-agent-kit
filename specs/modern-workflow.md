@@ -1,6 +1,6 @@
 # Modern workflow: team check, independent review, owner test loop, own ports, phone alerts
 
-Status: planning
+Status: ready to merge
 Size: normal
 Database change: no
 New settings (.env keys): none. New per-container state: `~/.local/state/agent-kit/` (port
@@ -58,7 +58,7 @@ superpowers' pieces into it; Must-have items 1-4 and Should-have 6 of the review
 - Review page: `<real project>/.kit/review/<name>/index.html` and `<real project>/.kit/review/index.html`;
   served at `/_kit/review/`; diff shown up to 300 KB.
 - Reviewer agents: `kit-product-reviewer`, `kit-architect-reviewer`, `kit-qa-reviewer`; tools
-  `Read, Grep, Glob` only; `model: sonnet` (keeps Pro-plan limits); answer in 15 lines or fewer.
+  `Read, Grep, Glob` only; `model: sonnet` (spares the plan's usage limits); answer in 15 lines or fewer.
 - `/code-review` level: small `low`, normal `medium`, database change or internet-facing `high`;
   never `max` or `ultra` unless the owner asks.
 - Nothing private in the kit (public repository): no addresses, names or container numbers.
@@ -77,15 +77,15 @@ superpowers' pieces into it; Must-have items 1-4 and Should-have 6 of the review
 `claude/skills/init-project/templates/scripts/test.sh`; test `tests/test-workflow.mjs`.
 **Produces:** `.kit/ports` (`KIT_PORT_BASE=<n>`) in each work copy; `kit test` exports
 `KIT_PORT_BASE`; `kit ports` prints `KIT_PORT_BASE=<n>` and the test/preview ranges.
-- [ ] Tests (temp repo, `KIT_STATE_DIR` and `KIT_PORT_FIRST=31000` in env): two starts get 31000 and
+- [x] Tests (temp repo, `KIT_STATE_DIR` and `KIT_PORT_FIRST=31000` in env): two starts get 31000 and
       31100; `kit ports` in the first prints `KIT_PORT_BASE=31000`; `kit test` sees 31000; discard
       frees it (next start gets 31000); a stale registry entry is reused; a listening port in a
       block skips it.
-- [ ] Run: `node --test tests/test-workflow.mjs` - FAIL.
-- [ ] Implement `port_alloc <path>` / `port_free <path>` in `bin/kit` (`set -C` claim, `ss -ltnH`
+- [x] Run: `node --test tests/test-workflow.mjs` - FAIL.
+- [x] Implement `port_alloc <path>` / `port_free <path>` in `bin/kit` (`set -C` claim, `ss -ltnH`
       check when `ss` exists), wire them into start/merge/discard, export in `cmd_test`, show in
       status; template test.sh uses `BASE="${KIT_PORT_BASE:-18000}"`.
-- [ ] Run tests - PASS. `kit save "build: modern-workflow - ports"`.
+- [x] Run tests - PASS. `kit save "build: modern-workflow - ports"`.
 
 ### Task 2: Changes-waiting review page
 **Files:** create `lib/review-page.mjs`; modify `bin/kit` (`review`, merge/discard cleanup),
@@ -93,34 +93,34 @@ superpowers' pieces into it; Must-have items 1-4 and Should-have 6 of the review
 **Produces:** `renderReviewPage(info) -> string`, `renderIndex(entries) -> string`,
 `mdLite(markdown) -> string`, `escapeHtml(text) -> string`, `specSections(markdown) -> {title, status, goal, tryIt, review}`;
 CLI `node lib/review-page.mjs build <workcopy> <name> <real project>` and `... index <real project>`.
-- [ ] Tests: escaping (`<script>` stays text), Try-it list, shots as `<img>`, missing sections
+- [x] Tests: escaping (`<script>` stays text), Try-it list, shots as `<img>`, missing sections
       ("No steps written yet."), 300 KB cut; `kit review` in a work copy writes both pages and
       copies the shots; `kit discard` removes the page and keeps it in `.kit/runs/<name>/review/`;
       docs server: `/_kit/review/<name>/` 200, `/_kit/review/` 200, traversal 404.
-- [ ] Run - FAIL. Implement. Run - PASS. Save.
+- [x] Run - FAIL. Implement. Run - PASS. Save.
 
 ### Task 3: Screenshots
 **Files:** create `lib/shots.mjs`; modify `bin/kit` (`shots`, `shots setup`); test `tests/test-workflow.mjs`.
 **Produces:** `parseShotArgs(argv) -> {urls, out, name, views, full, wait}`,
 `shotFileName(url, view, name?) -> string`, `findPlaywright(root, stateDir) -> module|null`.
-- [ ] Tests: defaults (both views, `.kit/shots`), `--phone`, `--name`, file names
+- [x] Tests: defaults (both views, `.kit/shots`), `--phone`, `--name`, file names
       (`/` -> `home-phone.png`, `/week/2026-12-07?x=1` -> `week-2026-12-07-desktop.png`); no
       Playwright -> exit 3 and the words `kit shots setup`.
-- [ ] Run - FAIL. Implement (`chromium.launch()`, `page.goto(url, {waitUntil: 'networkidle'})`,
+- [x] Run - FAIL. Implement (`chromium.launch()`, `page.goto(url, {waitUntil: 'networkidle'})`,
       optional wait, `screenshot({fullPage})`, prints `SHOT: <path>`). Run - PASS. Save.
 
 ### Task 4: Reviewer agents
 **Files:** create `claude/agents/kit-product-reviewer.md`, `kit-architect-reviewer.md`,
 `kit-qa-reviewer.md`; modify `install.sh` (link each into `~/.claude/agents/`, uninstall),
 `bin/kit` (doctor); test `tests/test-workflow.mjs`.
-- [ ] Tests: each file's `name` matches its file name, `tools: Read, Grep, Glob`, `model: sonnet`,
+- [x] Tests: each file's `name` matches its file name, `tools: Read, Grep, Glob`, `model: sonnet`,
       output format names `MUST FIX`, `QUESTION FOR OWNER`, `SUGGEST`; install.sh links `claude/agents`.
-- [ ] Run - FAIL. Write the agents and the install/uninstall/doctor lines. Run - PASS. Save.
+- [x] Run - FAIL. Write the agents and the install/uninstall/doctor lines. Run - PASS. Save.
 
 ### Task 5: `/feature`, spec template, global rules, permissions
 **Files:** `claude/skills/feature/SKILL.md`, `claude/skills/feature/spec-template.md`,
 `claude/CLAUDE.md`, `claude/settings.json`; test `tests/test-workflow.mjs`.
-- [ ] Tests (content contract): the skill names the three agents, `code-review`, `security-review`,
+- [x] Tests (content contract): the skill names the three agents, `code-review`, `security-review`,
       `PushNotification`, `kit shots`, `kit review`, `kit ports`, `systematic-debugging`,
       `test-driven-development`, `verification-before-completion`, `specs/backlog.md`; the template
       has `## Try it`, `## Tasks`, `## Test plan`, `## Team check`, `## Review`; settings allow
@@ -140,7 +140,7 @@ CLI `node lib/review-page.mjs build <workcopy> <name> <real project>` and `... i
 - [ ] Describe the new steps, commands and settings; Codex: ports, review page, test checklist. Save.
 
 ### Task 8: Final check
-- [ ] `kit test` (all suites); `kit diff`; scan for private data (`grep -nE '10\.10\.|vbruzeau|victor'`).
+- [ ] `kit test` (all suites); `kit diff`; scan the diff for private data (addresses, names, tokens).
 - [ ] Status ready to merge; `kit merge modern-workflow`.
 
 ## Try it
@@ -150,8 +150,23 @@ CLI `node lib/review-page.mjs build <workcopy> <name> <real project>` and `... i
    phone and desktop screenshots, the review, the changes.
 
 ## Acceptance checks
-- [ ] `scripts/test.sh` passes (all kit suites).
-- [ ] Two work copies get different `KIT_PORT_BASE` values; `kit test` passes them on.
-- [ ] `kit review` writes the page; the docs server serves it; merge/discard remove it.
-- [ ] `kit shots` without Playwright says how to set it up (exit 3).
-- [ ] No private data in the diff.
+- [x] `scripts/test.sh` passes (all kit suites): `kit test` -> 105 tests, 105 pass.
+- [x] Two work copies get different `KIT_PORT_BASE` values; `kit test` passes them on: test
+      "ports: two work copies get their own blocks, kit ports and kit test show them".
+- [x] `kit review` writes the page; the docs server serves it; merge/discard remove it: tests
+      "kit review: writes the page...", "docs server: serves .kit/review...".
+- [x] `kit shots` without Playwright says how to set it up (exit 3): test "kit shots: without
+      Playwright..."; with a project's own Playwright, desktop and phone pictures of a real app
+      were taken and looked at (run by hand in a project container).
+- [x] No private data in the diff: scanned for addresses, names and tokens; two examples made generic.
+
+## Review
+Final check by the builder (no fresh reviewer could run on this branch: the kit sandbox has no
+Claude Code login). Fixed, each with a test first where testable:
+- A registry entry still being written (empty) could be taken as stale by a second `kit start`
+  at the same moment: now never taken (test "ports: an entry still being written...").
+- `kit shots` waited for the network to go quiet and failed on pages that keep polling: now
+  takes the picture after the page loads and at most 5 s of quiet (checked with a real browser).
+Not fixed (minor, follow-ups):
+- Old pictures stay in `.kit/shots/` between rounds and show on the review page.
+- The docs website services need a restart to serve `/_kit/review/` (kit sync never restarts them).

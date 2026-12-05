@@ -30,7 +30,7 @@ little time and often works from a phone: short plain messages, no git jargon.
   first alert, load the tool once with ToolSearch `select:PushNotification`
   (not there: skip alerts). Send one line, under 200 characters, starting with
   the project's folder name, only at these four moments: quick choices wait, the
-  plan is ready, the change is ready to merge, you are stuck. Never for progress. E.g. `weekly-planner: plan ready for "weekend-first" - waiting for your OK`.
+  plan is ready, the change is ready to merge, you are stuck. Never for progress. E.g. `my-app: plan ready for "dark-mode" - waiting for your OK`.
 - **Superpowers** (when that plugin is installed): use only the skills this file
   names, at the step that names them. /feature replaces its brainstorming,
   writing-plans, using-git-worktrees, executing-plans, subagent-driven-development
