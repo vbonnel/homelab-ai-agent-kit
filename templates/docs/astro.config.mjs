@@ -34,6 +34,7 @@ export default defineConfig({
         { label: 'Getting started', link: '/getting-started/' },
         { label: 'Tech stack & how it works', link: '/how-it-works/' },
         { label: 'Operations & maintenance', link: '/operations/' },
+        { label: 'Test checklist', link: '/testing/' },
         { label: 'Changelog', link: '/changelog/' },
       ],
     }),

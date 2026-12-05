@@ -5,6 +5,7 @@ Read by AI agents working on this project. Keep it short and true.
 ## What this project is
 <1-3 plain sentences.>
 More background: <links to the owner's notes, e.g. 1_PROJECT_BRIEF.md, 2_MAINTENANCE.md>
+Internet-facing: no | yes - <what the internet can reach, e.g. "the public website, through the reverse proxy">
 
 ## Where things are
 - `<folder or file>` - <what it is>
@@ -17,6 +18,15 @@ Run `scripts/test.sh` from the project root. It must pass before anything is mer
 How tests stay safe: <e.g. "they use a throwaway SQLite file in .kit/, set in
 scripts/test.sh" or "external APIs are mocked">.
 <If there are few or no real tests yet: "Each /feature adds tests for what it builds.">
+Ports: tests and anything they start use the work copy's own ports (`KIT_PORT_BASE`, given by
+`kit test`), never a fixed port.
+Review rules: `REVIEW.md` (read by the code review before each merge).
+
+## How to preview a work copy
+<How to start the app from a work copy for screenshots (`kit shots`), without the real data, on a
+port of the work copy's preview range (`kit ports`), and which pages to look at. e.g.
+"`PORT=<preview port> PLANNER_DATA_DIR=.kit/preview-data node server/main.ts &`, pages `/` and
+`/settings`; stop it after". Or "nothing to preview (no screens)".>
 
 ## Safety rules (never break these)
 - Never connect to the real database: <where it is, e.g. "PostgreSQL in LXC 'db' (DB_HOST)">.

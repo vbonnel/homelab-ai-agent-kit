@@ -321,3 +321,19 @@ test('settings: the new kit commands and reviews are allowed, shots setup asks f
   }
   assert.ok(s.permissions.ask.includes('Bash(kit shots setup*)'));
 });
+
+// ------------------------------------------------------------------- /init-project ---
+
+test('init-project: REVIEW.md, preview and internet-facing lines, test checklist page', () => {
+  const T = 'claude/skills/init-project/templates';
+  assert.match(read(T, 'REVIEW.md'), /^# REVIEW\.md/m);
+  const a = read(T, 'AGENTS.md');
+  assert.match(a, /^Internet-facing: /m);
+  assert.match(a, /^## How to preview a work copy$/m);
+  assert.match(read('templates/docs/pages/testing.md'), /^title: Test checklist$/m);
+  assert.match(read('templates/docs/astro.config.mjs'), /\{ label: 'Test checklist', link: '\/testing\/' \}/);
+  const skill = read('claude/skills/init-project/SKILL.md');
+  for (const w of ['REVIEW.md', 'testing.md', 'KIT_PORT_BASE', 'How to preview a work copy', 'Internet-facing', 'Playwright']) {
+    assert.ok(skill.includes(w), w);
+  }
+});

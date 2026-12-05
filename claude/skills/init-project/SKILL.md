@@ -39,6 +39,12 @@ Principles:
 6. Find existing tests (tests/, test_*.py, *.test.js, "test" in package.json).
 7. Find scripts that send email, deliver, upload, publish, deploy or change live
    data. These become the "never run" list.
+8. Is any part reachable from the internet (a reverse proxy, a tunnel, a public
+   address in the notes)? This is the "Internet-facing" line: it turns on the
+   security review before each merge.
+9. Does the app have screens (a web page, a printout)? How could it be started
+   from a work copy with throwaway data on another port? This is "How to preview
+   a work copy" (screenshots before each merge).
 
 New, empty folder: skip what doesn't apply; use the owner's description for
 the planned stack.
@@ -65,8 +71,17 @@ Create `AGENTS.md` from `${CLAUDE_SKILL_DIR}/templates/AGENTS.md` and fill every
 with real, verified facts from Step 1. Keep it short (under ~80 lines). If an
 AGENTS.md already exists, keep its content and add the missing sections.
 
+Fill `Internet-facing:` and `## How to preview a work copy` from Step 1 (items 8
+and 9). The preview command must use throwaway data and a port given by
+`kit ports` (preview range), never the real data or the live port.
+
 Then `CLAUDE.md`: if missing, copy `${CLAUDE_SKILL_DIR}/templates/CLAUDE.md`. If it exists,
 add the line `@AGENTS.md` at the very top (keep everything else).
+
+Then `REVIEW.md` (read by the code review before each merge): from
+`${CLAUDE_SKILL_DIR}/templates/REVIEW.md`, filled with this project's real rules
+(where the real data is, its conventions, what must never happen). Under ~30
+lines. Keep an existing one and add only what is missing.
 
 ## Step 4 - The test script
 Create `scripts/test.sh` from `${CLAUDE_SKILL_DIR}/templates/scripts/test.sh`
@@ -79,6 +94,14 @@ else, ask the owner before replacing it. Fill in the real commands:
   commands, export safe values for every database/service setting found in
   Step 1 (they override .env): a throwaway SQLite file under `$ROOT/.kit/`, a
   test database name, empty API keys, etc.
+- **Ports**: any server the tests start listens on `$BASE + n` (the template's
+  `BASE="${KIT_PORT_BASE:-...}"`), never a fixed port: each work copy gets its own
+  `KIT_PORT_BASE` from `kit test`, so two sessions can test at the same time.
+- **Screens**: a web app with no browser tests gets a proposal (ask before
+  installing): Playwright (`@playwright/test`) with a smoke test that opens the
+  main pages on desktop (1440x900) and phone (390x844) and checks they show
+  without errors, run by `scripts/test.sh` on its own port. Each /feature then
+  adds browser tests for what it builds.
 - No tests yet: add a minimal smoke check that is still meaningful (e.g.
   `python -m compileall -q .` excluding venv, `node --check` on entry files,
   importing the main modules) and write in AGENTS.md that each /feature adds
@@ -99,13 +122,15 @@ work copy as its `.env`, so work copies can never reach the real data.
 1. `kit docs init "<Project name>"` (creates `docs/` with the standard pages;
    takes a few minutes). If `docs/` already exists for something else, write
    `DOCS_DIR=site-docs` into `.agentkit` first, and use that name.
-2. Fill the five pages in `docs/src/content/docs/` from what you learned:
+2. Fill the six pages in `docs/src/content/docs/` from what you learned:
    `index.md` (Context: what it is, status, links to the owner's notes),
    `getting-started.md` (how to run it, settings by NAME only),
    `how-it-works.md` (tech stack, components, data flow, database tables,
    which containers are involved), `operations.md` (start/stop/restart,
    backups and restore, logs, troubleshooting - reuse the owner's
-   maintenance notes), `changelog.md` (one first line: set up the AI workflow).
+   maintenance notes), `testing.md` (the test checklist: a 2-5 minute tour of the
+   app by hand, by area, plus "On a phone", from what it does today; each
+   /feature adds its steps), `changelog.md` (one first line: set up the AI workflow).
    Plain language, short. Draw the components and data flow as ```mermaid diagrams, boxes
    marked with their kind (`:::service`, `:::data`, `:::external`...: see the comment at the
    top of `how-it-works.md`).
