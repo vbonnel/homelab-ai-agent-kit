@@ -97,11 +97,13 @@ else, ask the owner before replacing it. Fill in the real commands:
 - **Ports**: any server the tests start listens on `$BASE + n` (the template's
   `BASE="${KIT_PORT_BASE:-...}"`), never a fixed port: each work copy gets its own
   `KIT_PORT_BASE` from `kit test`, so two sessions can test at the same time.
-- **Screens**: a web app with no browser tests gets a proposal (ask before
-  installing): Playwright (`@playwright/test`) with a smoke test that opens the
-  main pages on desktop (1440x900) and phone (390x844) and checks they show
-  without errors, run by `scripts/test.sh` on its own port. Each /feature then
-  adds browser tests for what it builds.
+- **Screens**: a web app gets a browser check in `scripts/test.sh` (see the
+  template): start it with throwaway data on `$BASE + 1`, then
+  `kit shots --check <its main pages>` opens them on desktop (1440x900) and
+  phone (390x844) and fails on errors or a page wider than a phone. It uses the
+  project's Playwright, or the kit's (`kit shots setup` once per container, ask
+  first). Deeper browser tests (clicks, forms) with Playwright (`@playwright/test`)
+  come with the /feature that needs them.
 - No tests yet: add a minimal smoke check that is still meaningful (e.g.
   `python -m compileall -q .` excluding venv, `node --check` on entry files,
   importing the main modules) and write in AGENTS.md that each /feature adds

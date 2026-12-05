@@ -121,6 +121,8 @@ little time and often works from a phone: short plain messages, no git jargon.
      fail for the right reason, then write the code
      (superpowers:test-driven-development when installed). Look-only changes
      (colours, spacing, wording): a test after is fine.
+   - A new page or screen joins the `kit shots --check` list in `scripts/test.sh`
+     (when the project has one).
    - Each "Try it" step a test can do becomes a test (a browser test on desktop
      and phone when the project has browser tests).
    - A server the tests start listens on a port from `KIT_PORT_BASE` (see

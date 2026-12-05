@@ -125,23 +125,23 @@ CLI `node lib/review-page.mjs build <workcopy> <name> <real project>` and `... i
       `test-driven-development`, `verification-before-completion`, `specs/backlog.md`; the template
       has `## Try it`, `## Tasks`, `## Test plan`, `## Team check`, `## Review`; settings allow
       `kit ports`, `kit review`, `kit shots *` and ask for `kit shots setup`.
-- [ ] Run - FAIL. Rewrite the steps (team check, TDD and debugging rules, screens, independent review,
+- [x] Run - FAIL. Rewrite the steps (team check, TDD and debugging rules, screens, independent review,
       evidence, review page, alerts); CLAUDE.md: process skills and ports. Run - PASS. Save.
 
 ### Task 6: `/init-project` and templates
 **Files:** `claude/skills/init-project/SKILL.md`, templates `AGENTS.md`, new `REVIEW.md`,
 `scripts/test.sh`; `templates/docs/pages/testing.md`, `templates/docs/astro.config.mjs` (sidebar).
-- [ ] Tests: `REVIEW.md` template exists; AGENTS.md template has `Internet-facing:` and
+- [x] Tests: `REVIEW.md` template exists; AGENTS.md template has `Internet-facing:` and
       `## How to preview a work copy`; docs template has `pages/testing.md` and `/testing/` in the sidebar.
-- [ ] Run - FAIL. Write them. Run - PASS (all kit tests). Save.
+- [x] Run - FAIL. Write them. Run - PASS (all kit tests). Save.
 
 ### Task 7: README, Codex rules, help
 **Files:** `README.md`, `codex/AGENTS.md`, `bin/kit` (`cmd_help`).
-- [ ] Describe the new steps, commands and settings; Codex: ports, review page, test checklist. Save.
+- [x] Describe the new steps, commands and settings; Codex: ports, review page, test checklist. Save.
 
 ### Task 8: Final check
-- [ ] `kit test` (all suites); `kit diff`; scan the diff for private data (addresses, names, tokens).
-- [ ] Status ready to merge; `kit merge modern-workflow`.
+- [x] `kit test` (all suites); `kit diff`; scan the diff for private data (addresses, names, tokens).
+- [x] Status ready to merge; `kit merge modern-workflow`.
 
 ## Try it
 1. In a project container, `/feature` a small change: the plan comes as before (no team check).
@@ -161,12 +161,12 @@ CLI `node lib/review-page.mjs build <workcopy> <name> <real project>` and `... i
 - [x] No private data in the diff: scanned for addresses, names and tokens; two examples made generic.
 
 ## Review
-Final check by the builder (no fresh reviewer could run on this branch: the kit sandbox has no
-Claude Code login). Fixed, each with a test first where testable:
+After the merge into the sandbox, Claude Code's `/code-review` (level `medium`) reviewed the whole
+change from the Mac: its findings and fixes are in `specs/review-followups.md`.
+Final check by the builder before that (the kit sandbox has no Claude Code login). Fixed, each with a test first where testable:
 - A registry entry still being written (empty) could be taken as stale by a second `kit start`
   at the same moment: now never taken (test "ports: an entry still being written...").
 - `kit shots` waited for the network to go quiet and failed on pages that keep polling: now
   takes the picture after the page loads and at most 5 s of quiet (checked with a real browser).
-Not fixed (minor, follow-ups):
-- Old pictures stay in `.kit/shots/` between rounds and show on the review page.
-- The docs website services need a restart to serve `/_kit/review/` (kit sync never restarts them).
+Not fixed then (see review-followups): old pictures in `.kit/shots/`; the docs website services
+needed a restart to serve `/_kit/review/` (now `kit review` does it).

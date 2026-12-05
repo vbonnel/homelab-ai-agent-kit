@@ -153,10 +153,17 @@ To undo a merged feature, just say: **"undo the last feature"**.
   the agent starts it with throwaway data and runs `kit shots` (desktop 1440x900, phone 390x844), then
   looks at the pictures. `kit shots` uses the project's own Playwright, or the kit's copy installed once
   per container by `kit shots setup` (in `~/.local/state/agent-kit/shots`; projects are not changed).
+  It waits up to 30 s for the app to answer.
+- **Browser check in the tests.** `kit shots --check` turns the same tool into a smoke test:
+  `scripts/test.sh` starts the app on its own port and fails when a main page shows an error, a
+  script or console error, a failed request, or is wider than a phone (pictures in `.kit/smoke/`).
 - **Changes waiting page.** `kit review` writes `.kit/review/<name>/` in the real project: the goal,
   the "Try it" steps, the screenshots, the review notes, the last test run and the changes. The docs
   website serves it at `http://<container-IP>:4321/_kit/review/<name>/` (all waiting changes at
   `/_kit/review/`). Merging or throwing the work copy away moves it to `.kit/runs/<name>/review/`.
+  A docs server started before this kit version is restarted once by `kit review`; with no docs
+  website, the page's file is given instead. The pages show the changes' code and test output to
+  whoever can open the docs website: keep docs websites on the home network.
 - **Test checklist.** Each docs website has a "Test checklist" page (`testing.md`): a 2-5 minute tour
   of the app by hand. Each change adds its "Try it" steps and marks those a test also does.
 - **Own ports.** Each work copy owns 100 ports (`kit ports`: tests `+0..49`, previews `+50..99`);
@@ -245,6 +252,7 @@ or maths in labels show as plain text.
 | `kit status` | lists work copies in progress (with their ports) |
 | `kit ports` | the work copy's own ports (`KIT_PORT_BASE`) |
 | `kit shots <address>` | desktop and phone screenshots into `.kit/shots/` |
+| `kit shots --check <address>...` | the same pictures as a smoke test (for `scripts/test.sh`): fails on an HTTP error, a script or console error, a failed request or a page wider than a phone |
 | `kit shots setup` | installs the kit's screenshot tool (playwright-core and Chromium) once per container |
 | `kit review [<name>]` | writes the "Changes waiting" page (served by the docs website at `/_kit/review/`) |
 | `consult models` | shows configured delegation providers, approved models, and key status |

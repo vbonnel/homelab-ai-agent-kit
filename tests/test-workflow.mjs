@@ -7,8 +7,9 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFile, execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
+import { createServer as createHttpServer } from 'node:http';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -114,6 +115,18 @@ test('ports: an entry still being written (empty) is never taken', () => {
   assert.equal(readFileSync(join(p.registry, '31000'), 'utf8'), '');
 });
 
+test('ports: an empty entry left by an interrupted start is reused after a minute', () => {
+  const p = project();
+  mkdirSync(p.registry, { recursive: true });
+  const f = join(p.registry, '31000');
+  writeFileSync(f, '');
+  const old = new Date(Date.now() - 5 * 60 * 1000);
+  utimesSync(f, old, old);
+  p.kit(['start', 'one']);
+  assert.equal(baseOf(p.wt('one')), '31000');
+  assert.equal(readFileSync(f, 'utf8').trim(), p.wt('one'));
+});
+
 test('ports: kit ports in the real project says it has none', () => {
   const p = project();
   const r = p.kit(['ports']);
@@ -197,12 +210,56 @@ test('kit review: writes the page and the waiting list; discard keeps it with th
   assert.match(page, /Weekend first: page order/);
   assert.match(page, /hello &lt;b&gt;weekend&lt;\/b&gt;/);
   assert.ok(existsSync(join(p.P, '.kit/review/weekend-first/preview-phone.png')));
-  assert.match(readFileSync(join(p.P, '.kit/review/index.html'), 'utf8'), /href="weekend-first\/"/);
+  assert.match(readFileSync(join(p.P, '.kit/review/index.html'), 'utf8'), /href="weekend-first\/index\.html"/);
+  assert.match(page, /href="\.\.\/index\.html"/, 'the way back works when opened as a file');
 
   assert.equal(p.kit(['discard', 'weekend-first']).status, 0);
   assert.equal(existsSync(join(p.P, '.kit/review/weekend-first')), false);
   assert.ok(existsSync(join(p.P, '.kit/runs/weekend-first/review/index.html')));
   assert.doesNotMatch(readFileSync(join(p.P, '.kit/review/index.html'), 'utf8'), /weekend-first/);
+});
+
+test('kit merge: the page leaves the waiting list and stays with the run logs', () => {
+  const p = project();
+  p.kit(['start', 'dark-mode']);
+  const W = p.wt('dark-mode');
+  writeFileSync(join(W, 'app.txt'), 'dark\n');
+  assert.equal(p.kit(['save', 'build'], W).status, 0);
+  assert.equal(p.kit(['review'], W).status, 0);
+  assert.ok(existsSync(join(p.P, '.kit/review/dark-mode/index.html')));
+  const m = p.kit(['merge', 'dark-mode']);
+  assert.equal(m.status, 0, m.stdout + m.stderr);
+  assert.equal(existsSync(join(p.P, '.kit/review/dark-mode')), false);
+  assert.ok(existsSync(join(p.P, '.kit/runs/dark-mode/review/index.html')));
+});
+
+const kitAsync = (p, args, cwd = p.P) => new Promise((done) => {
+  execFile('bash', [KIT, ...args], { cwd, env: p.env, encoding: 'utf8' },
+    (err, stdout, stderr) => done({ status: err ? err.code : 0, stdout, stderr }));
+});
+
+test('kit review: the docs website address only when it serves review pages, else the file', async () => {
+  const { startDocsServer } = await import('../lib/docs-serve.mjs');
+  const p = project();
+  mkdirSync(join(p.P, 'docs/dist'), { recursive: true });
+  writeFileSync(join(p.P, 'docs/package.json'), '{}\n');
+  writeFileSync(join(p.P, 'docs/dist/index.html'), '<p>docs</p>');
+  writeFileSync(join(p.P, '.agentkit'), 'DOCS_PORT=31572\n');
+  p.git('add', '-A');
+  p.git('commit', '-q', '-m', 'docs');
+  p.kit(['start', 'x']);
+  const W = p.wt('x');
+  let r = await kitAsync(p, ['review'], W);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /^REVIEW PAGE: \/.*\/\.kit\/review\/x\/index\.html$/m, 'no docs server answers: the file');
+  const server = startDocsServer(join(p.P, 'docs/dist'), 31572, { host: '127.0.0.1' });
+  await new Promise((ok) => server.on('listening', ok));
+  try {
+    r = await kitAsync(p, ['review'], W);
+    assert.match(r.stdout, /^REVIEW PAGE: http:\/\/[^ ]+:31572\/_kit\/review\/x\/$/m, r.stdout + r.stderr);
+  } finally {
+    server.close();
+  }
 });
 
 test('docs server: serves .kit/review at /_kit/review/, nothing else of the project', async () => {
@@ -260,6 +317,131 @@ test('shots: arguments, views and file names', async () => {
   assert.equal(shotFileName('http://h/any', 'phone', 'preview', 2), 'preview-2-phone.png');
   assert.throws(() => parseShotArgs([]), /address/);
   assert.throws(() => parseShotArgs(['ftp://x/']), /http/);
+});
+
+test('shots: the same page twice (another query) gets numbered files; different pages keep plain names', async () => {
+  const { shotIndexes, parseShotArgs } = await shotsLib();
+  assert.deepEqual(shotIndexes(['http://h/?week=1', 'http://h/?week=2'], ''), [1, 2]);
+  assert.deepEqual(shotIndexes(['http://h/', 'http://h/settings'], ''), [0, 0]);
+  assert.deepEqual(shotIndexes(['http://h/a', 'http://h/b'], 'preview'), [1, 2]);
+  assert.deepEqual(shotIndexes(['http://h/a'], 'preview'), [0]);
+  const c = parseShotArgs(['--check', 'http://h/']);
+  assert.equal(c.check, true);
+  assert.equal(c.out, '.kit/smoke', 'checks keep their pictures out of the review page');
+  assert.equal(parseShotArgs(['--check', '--out', 'x', 'http://h/']).out, 'x');
+  assert.equal(parseShotArgs(['http://h/']).check, false);
+});
+
+// A fake Playwright module: `launch` fails when broken; each page answers as FAKE_PAGES says
+function fakePlaywright(dir, pkg, { broken = false } = {}) {
+  const d = join(dir, 'node_modules', pkg);
+  mkdirSync(d, { recursive: true });
+  writeFileSync(join(d, 'package.json'), JSON.stringify({ name: pkg, main: 'index.js' }));
+  writeFileSync(join(d, 'index.js'), `const fs = require('fs');
+const BROKEN = ${broken};
+const arg = (e) => e.on === 'pageerror' ? new Error(e.text)
+  : e.on === 'console' ? { type: () => e.type || 'error', text: () => e.text }
+  : e.on === 'requestfailed' ? { url: () => e.url, failure: () => ({ errorText: 'net::ERR_FAILED' }) }
+  : { url: () => e.url, status: () => e.status };
+exports.chromium = { launch: async () => {
+  if (BROKEN) throw new Error("Executable doesn't exist at /nowhere/chrome\\nmore");
+  return { close: async () => {}, newContext: async (opts) => ({ close: async () => {}, newPage: async () => {
+    const on = {}; let cur = {};
+    return {
+      on: (ev, fn) => { (on[ev] = on[ev] || []).push(fn); },
+      goto: async (url) => {
+        const pages = JSON.parse(process.env.FAKE_PAGES || '{}');
+        cur = pages[new URL(url).pathname] || {};
+        for (const e of cur.events || []) for (const fn of on[e.on] || []) fn(arg({ ...e, url: e.url && new URL(e.url, url).href }));
+        return { status: () => cur.status || 200 };
+      },
+      waitForLoadState: async () => {}, waitForTimeout: async () => {},
+      evaluate: async () => (opts.isMobile ? (cur.phoneWidth || 390) : 1440),
+      screenshot: async ({ path }) => fs.writeFileSync(path, 'png:' + (opts.isMobile ? 'phone' : 'desktop')),
+    };
+  } }) };
+} };
+`);
+}
+
+async function webServer(t, delayMs = 0) {
+  const s = createHttpServer((req, res) => res.end('ok'));
+  await new Promise((ok) => s.listen(0, '127.0.0.1', ok));
+  const port = s.address().port;
+  let timer;
+  if (delayMs) { s.close(); timer = setTimeout(() => s.listen(port, '127.0.0.1'), delayMs); }
+  t.after(() => { clearTimeout(timer); s.closeAllConnections(); s.close(); });
+  return `http://127.0.0.1:${port}`;
+}
+
+test('shots: a project Playwright whose browser does not start falls back to the kit copy', async (t) => {
+  const { takeShots } = await shotsLib();
+  const root = mkdtempSync(join(tmpdir(), 'kit-shots-'));
+  const stateDir = join(root, 'state');
+  fakePlaywright(root, 'playwright', { broken: true });
+  writeFileSync(join(root, 'package.json'), '{}');
+  fakePlaywright(join(stateDir, 'shots'), 'playwright-core');
+  writeFileSync(join(stateDir, 'shots/package.json'), '{}');
+  const url = await webServer(t);
+  const lines = [];
+  const code = await takeShots([`${url}/`], { root, stateDir, log: (l) => lines.push(l) });
+  assert.equal(code, 0, lines.join('\n'));
+  assert.equal(readFileSync(join(root, '.kit/shots/home-phone.png'), 'utf8'), 'png:phone');
+  assert.equal(readFileSync(join(root, '.kit/shots/home-desktop.png'), 'utf8'), 'png:desktop');
+  // Only the project's broken one: no browser, exit 3 and the setup hint
+  const lonely = mkdtempSync(join(tmpdir(), 'kit-shots-'));
+  fakePlaywright(lonely, 'playwright', { broken: true });
+  writeFileSync(join(lonely, 'package.json'), '{}');
+  const out = [];
+  assert.equal(await takeShots([`${url}/`], { root: lonely, stateDir: join(lonely, 'none'), log: (l) => out.push(l) }), 3);
+  assert.match(out.join('\n'), /NO BROWSER[\s\S]*kit shots setup/);
+});
+
+test('shots --check: HTTP errors, crashes, console errors, failed requests and too-wide phone pages fail', async (t) => {
+  const { takeShots } = await shotsLib();
+  const root = mkdtempSync(join(tmpdir(), 'kit-shots-'));
+  writeFileSync(join(root, 'package.json'), '{}');
+  fakePlaywright(root, 'playwright');
+  const url = await webServer(t);
+  process.env.FAKE_PAGES = JSON.stringify({
+    '/broken': { status: 500 },
+    '/crash': { events: [{ on: 'pageerror', text: 'boom is not defined' }] },
+    '/noisy': { events: [{ on: 'console', text: 'Uncaught TypeError: x' }, { on: 'console', type: 'warning', text: 'just a warning' }] },
+    '/wide': { phoneWidth: 612 },
+    '/img': { events: [{ on: 'response', url: '/missing.png', status: 404 }, { on: 'response', url: '/favicon.ico', status: 404 },
+      { on: 'response', url: 'https://elsewhere.example/x.js', status: 500 }, { on: 'requestfailed', url: '/api/week' }] },
+  });
+  t.after(() => { delete process.env.FAKE_PAGES; });
+  const lines = [];
+  const pages = ['/', '/broken', '/crash', '/noisy', '/wide', '/img'].map((p) => url + p);
+  const code = await takeShots(['--check', ...pages], { root, stateDir: join(root, 'state'), log: (l) => lines.push(l) });
+  const out = lines.join('\n');
+  assert.equal(code, 1, out);
+  assert.match(out, new RegExp(`^CHECK OK: ${url}/ \\(desktop\\)$`, 'm'));
+  assert.match(out, new RegExp(`^CHECK OK: ${url}/ \\(phone\\)$`, 'm'));
+  assert.match(out, /^CHECK FAILED: \S+\/broken \(desktop\): HTTP 500/m);
+  assert.match(out, /^CHECK FAILED: \S+\/crash \(phone\): page error: boom is not defined/m);
+  assert.match(out, /^CHECK FAILED: \S+\/noisy \(desktop\): console error: Uncaught TypeError: x$/m);
+  assert.match(out, /^CHECK FAILED: \S+\/wide \(phone\): wider than the phone screen \(612 px for 390\)/m);
+  assert.match(out, /^CHECK OK: \S+\/wide \(desktop\)$/m);
+  assert.match(out, /^CHECK FAILED: \S+\/img \(desktop\): HTTP 404: \/missing\.png; request failed: \/api\/week$/m);
+  assert.doesNotMatch(out, /favicon|elsewhere|just a warning/);
+  assert.ok(existsSync(join(root, '.kit/smoke/home-phone.png')));
+  assert.equal(existsSync(join(root, '.kit/shots')), false);
+});
+
+test('shots: waits for an app that is still starting; says so when nothing answers', async (t) => {
+  const { takeShots } = await shotsLib();
+  const root = mkdtempSync(join(tmpdir(), 'kit-shots-'));
+  writeFileSync(join(root, 'package.json'), '{}');
+  fakePlaywright(root, 'playwright');
+  const late = await webServer(t, 800);
+  const lines = [];
+  assert.equal(await takeShots(['--phone', `${late}/`], { root, stateDir: join(root, 's'), log: (l) => lines.push(l), serverWait: 10000 }), 0, lines.join('\n'));
+  const free = await new Promise((ok) => { const s = createServer().listen(0, '127.0.0.1', () => { const n = s.address().port; s.close(() => ok(n)); }); });
+  const none = [];
+  assert.equal(await takeShots([`http://127.0.0.1:${free}/`], { root, stateDir: join(root, 's'), log: (l) => none.push(l), serverWait: 1200 }), 1);
+  assert.match(none.join('\n'), new RegExp(`^FAILED: nothing answers at http://127\\.0\\.0\\.1:${free}`, 'm'));
 });
 
 test('kit shots: without Playwright it says how to set it up (exit 3)', () => {
@@ -342,7 +524,8 @@ test('init-project: REVIEW.md, preview and internet-facing lines, test checklist
   assert.match(read('templates/docs/pages/testing.md'), /^title: Test checklist$/m);
   assert.match(read('templates/docs/astro.config.mjs'), /\{ label: 'Test checklist', link: '\/testing\/' \}/);
   const skill = read('claude/skills/init-project/SKILL.md');
-  for (const w of ['REVIEW.md', 'testing.md', 'KIT_PORT_BASE', 'How to preview a work copy', 'Internet-facing', 'Playwright']) {
+  assert.match(read(T, 'scripts/test.sh'), /kit shots --check/);
+  for (const w of ['REVIEW.md', 'testing.md', 'KIT_PORT_BASE', 'How to preview a work copy', 'Internet-facing', 'Playwright', 'kit shots --check']) {
     assert.ok(skill.includes(w), w);
   }
 });
@@ -351,7 +534,7 @@ test('kit help and the README list the new commands', () => {
   const help = spawnSync('bash', [KIT, 'help'], { encoding: 'utf8' }).stdout;
   for (const c of ['kit ports', 'kit review', 'kit shots']) assert.ok(help.includes(c), `help: ${c}`);
   const readme = read('README.md');
-  for (const c of ['kit ports', 'kit review', 'kit shots setup', 'kit-qa-reviewer', 'REVIEW.md', '/_kit/review/', 'superpowers']) {
+  for (const c of ['kit ports', 'kit review', 'kit shots setup', 'kit shots --check', 'kit-qa-reviewer', 'REVIEW.md', '/_kit/review/', 'superpowers']) {
     assert.ok(readme.includes(c), `README: ${c}`);
   }
 });
