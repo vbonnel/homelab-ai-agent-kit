@@ -19,6 +19,15 @@ is used as the primary coding and orchestrating agent in this container.
   files) and test with `kit test` (`scripts/test.sh`).
 - Never connect to a real/live database or real outside services from a work
   copy, and never delete or weaken tests to make them pass.
+- Ports: each work copy owns a block of ports (`kit ports`). `kit test` gives
+  `KIT_PORT_BASE` to `scripts/test.sh`; any app you start uses the preview range,
+  never a fixed port (other sessions may be testing at the same time).
+- Each plan (`specs/<name>.md`) has "Try it" steps for the owner. When the
+  docs website has a test checklist page (`testing.md`), add them there.
+- Before asking to merge: follow the project's `REVIEW.md`, take screenshots of
+  changed screens with `kit shots` when AGENTS.md says how to preview a work
+  copy, run `kit review` and give the owner the page address it prints with
+  the "Try it" steps.
 
 ## Delegating to specialist models (`consult`)
 - External API calls via `consult` (Anthropic, OpenAI, Google Gemini) are **off

@@ -90,6 +90,10 @@ export default defineConfig({
 });
 `;
 const TEMPLATE_CONFIG = readFileSync(join(TEMPLATE, 'astro.config.mjs'), 'utf8');
+// What an older site's config becomes after `kit docs upgrade`: the template minus the sidebar
+// entries added to the template since (the sidebar is the project's: the upgrade never changes it)
+const SIDEBAR_SINCE = "        { label: 'Test checklist', link: '/testing/' },\n";
+const UPGRADED_OLD = TEMPLATE_CONFIG.replace(SIDEBAR_SINCE, '');
 // A config without the Edit button's integration (the kit templates before it)
 const withoutPageEdit = (text) => text.replace(/^import pageEdit from .*\n/m, '').replace(/^ {4}pageEdit\(\),.*\n/m, '');
 const EXPORT_CONFIG = withoutPageEdit(TEMPLATE_CONFIG);
@@ -462,8 +466,9 @@ test('addComponents: the older kit comment (Enlarge button) is brought up to dat
 test('useKitDiagrams: the kit\'s astro-mermaid lines become exactly the new template', () => {
   const r = useKitDiagrams(PREVIOUS_UPGRADED);
   assert.deepEqual({ switched: r.switched, from: r.from, kept: r.kept }, { switched: true, from: 'astro-mermaid', kept: '' });
-  assert.equal(useKitPageEdit(useKitImages(r.text).text).text, TEMPLATE_CONFIG);
-  assert.equal(useKitPageEdit(useKitImages(useKitDiagrams(addComponents(OLD_CONFIG).text).text).text).text, TEMPLATE_CONFIG,
+  assert.ok(TEMPLATE_CONFIG.includes(SIDEBAR_SINCE), 'the template has the newer sidebar entries');
+  assert.equal(useKitPageEdit(useKitImages(r.text).text).text, UPGRADED_OLD);
+  assert.equal(useKitPageEdit(useKitImages(useKitDiagrams(addComponents(OLD_CONFIG).text).text).text).text, UPGRADED_OLD,
     'the oldest config too');
   const again = useKitDiagrams(r.text);
   assert.deepEqual(again, { text: r.text, switched: false, from: '', kept: '' }, 'a second run changes nothing');
@@ -510,7 +515,7 @@ test('upgradeDocs: adds, updates marked files, keeps the project\'s own, never t
   assert.ok(r.changed.includes('astro.config.mjs: diagrams drawn by pele when the website is built, instead of astro-mermaid'));
   const config = readFileSync(join(D, 'astro.config.mjs'), 'utf8');
   assert.ok(config.includes("SiteTitle: './src/components/SiteTitle.astro'") && config.includes("title: 'My project',"));
-  assert.equal(config, TEMPLATE_CONFIG.replace('__PROJECT_TITLE__', 'My project'));
+  assert.equal(config, UPGRADED_OLD.replace('__PROJECT_TITLE__', 'My project'));
 
   const again = upgradeDocs(D, TEMPLATE);
   assert.deepEqual(again.changed, [], 'a second run has nothing to do');

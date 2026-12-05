@@ -7,6 +7,8 @@ set -uo pipefail
 KIT_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
 KIT_CONF="${KIT_CONF:-$HOME/.config/agent-kit/config}"
 [ -f "$KIT_CONF" ] && . "$KIT_CONF"
+# Per-container state of the kit (port registry, screenshot tool); never in a project.
+KIT_STATE_DIR="${KIT_STATE_DIR:-$HOME/.local/state/agent-kit}"
 
 # ---------------------------------------------------------------- helpers ---
 say()  { printf '%s\n' "$*"; }
@@ -51,6 +53,55 @@ tracked_changes() { # list modified/staged tracked files in dir $1
 
 wt_path() { printf '%s/.claude/worktrees/%s' "$(main_root)" "$1"; }
 
+# ------------------------------------------------------------------ ports ---
+# Each work copy owns a block of 100 ports (KIT_PORT_BASE..+99): tests use +0..49, an app
+# started by hand (previews, screenshots) +50..99. So two sessions can test at the same time.
+# Registry: $KIT_STATE_DIR/ports/<base>, holding the work copy's folder. It is shared by every
+# project of this container; an entry whose folder is gone is free again.
+port_reg() { printf '%s/ports' "$KIT_STATE_DIR"; }
+port_busy() { # $1=base: true when a program listens on a port of the block
+  command -v ss >/dev/null 2>&1 || return 1
+  [ -n "$(ss -ltnH "( sport >= :$1 and sport <= :$(( $1 + 99 )) )" 2>/dev/null)" ]
+}
+port_alloc() { # $1=work copy folder -> prints the block's first port
+  local reg base f owner first="${KIT_PORT_FIRST:-20000}" last="${KIT_PORT_LAST:-29900}"
+  reg="$(port_reg)"; mkdir -p "$reg" 2>/dev/null || return 1
+  for (( base = first; base <= last; base += 100 )); do
+    f="$reg/$base"
+    if [ -e "$f" ]; then
+      owner="$(head -n1 "$f" 2>/dev/null)"
+      [ -z "$owner" ] && continue                  # being written by another `kit start` right now
+      [ -d "$owner" ] && continue
+      [ "$(head -n1 "$f" 2>/dev/null)" = "$owner" ] && rm -f "$f"   # stale: its work copy is gone
+    fi
+    port_busy "$base" && continue
+    if ( set -C; printf '%s\n' "$1" > "$f" ) 2>/dev/null; then printf '%s\n' "$base"; return 0; fi
+  done
+  return 1
+}
+port_free() { # $1=work copy folder
+  local f reg; reg="$(port_reg)"; [ -d "$reg" ] || return 0
+  for f in "$reg"/*; do
+    [ -f "$f" ] && [ "$(head -n1 "$f" 2>/dev/null)" = "$1" ] && rm -f "$f"
+  done
+  return 0
+}
+port_base() { # $1=checkout folder -> its block's first port (nothing for the real project)
+  sed -n 's/^KIT_PORT_BASE=\([0-9][0-9]*\)$/\1/p' "$1/.kit/ports" 2>/dev/null | head -n1
+}
+
+cmd_ports() {
+  need_repo
+  local base; base="$(port_base "$(here_root)")"
+  if [ -z "$base" ]; then
+    say "No own ports here (the real project, or a work copy made before own ports): tests use their default ports."
+    return 0
+  fi
+  say "KIT_PORT_BASE=$base"
+  say "  tests:    $base-$((base + 49)) (kit test gives KIT_PORT_BASE to scripts/test.sh)"
+  say "  previews: $((base + 50))-$((base + 99)) (an app started by hand, e.g. for screenshots)"
+}
+
 # ------------------------------------------------------------------ start ---
 cmd_start() {
   need_repo
@@ -81,6 +132,9 @@ cmd_start() {
   git -C "$main" worktree add -q -b "$branch" "$wt" HEAD || die "Could not create the work copy."
   mkdir -p "$wt/.kit"; printf '%s\n' "$target" > "$wt/.kit/target-branch"
   git -C "$main" rev-parse HEAD > "$wt/.kit/start-commit"
+  local base=""
+  if base="$(port_alloc "$wt")"; then printf 'KIT_PORT_BASE=%s\n' "$base" > "$wt/.kit/ports"
+  else base=""; warn "No free block of ports: this work copy's tests use their default ports."; fi
 
   # Safe settings: the work copy never gets the real .env
   if [ -f "$wt/.env.workcopy" ]; then cp "$wt/.env.workcopy" "$wt/.env"
@@ -98,6 +152,7 @@ cmd_start() {
 
   say "WORKCOPY: $wt"
   say "BRANCH: $branch (from $target)"
+  [ -n "$base" ] && say "PORTS: $base-$((base + 99)) (tests $base-$((base + 49)), previews $((base + 50))-$((base + 99)): kit ports)"
   say "Next: EnterWorktree with path=$wt"
 }
 
@@ -120,6 +175,8 @@ cmd_status() {
           say "- $name"
           say "    branch: $branch  (saved steps: $ahead, unsaved edits: $([ -n "$dirty" ] && echo yes || echo no))"
           say "    status: ${st:-unknown (no specs/$name.md yet)}"
+          local pb; pb="$(port_base "$path")"
+          say "    ports:  $([ -n "$pb" ] && echo "$pb-$((pb + 99))" || echo "default (made before own ports)")"
           say "    path:   $path"
         esac;;
     esac
@@ -170,7 +227,9 @@ cmd_test() {
   local root; root="$(here_root)"; cd "$root" || exit 1
   [ -f scripts/test.sh ] || die "No test script (scripts/test.sh). Run /init-project first." 2
   mkdir -p .kit; exclude_add ".kit/"
-  local out=".kit/test-output.txt" rc
+  local out=".kit/test-output.txt" rc base
+  base="$(port_base "$root")"
+  if [ -n "$base" ]; then export KIT_PORT_BASE="$base"; else unset KIT_PORT_BASE; fi
   timeout "${KIT_TEST_TIMEOUT:-30m}" bash scripts/test.sh > "$out" 2>&1; rc=$?
   if [ $rc -eq 0 ]; then
     say "TESTS PASSED"; tail -n 15 "$out"
@@ -262,6 +321,8 @@ Nothing was merged. Claude must update the work copy with the latest project fir
     ( cd "$main" && ./scripts/after-merge.sh ) || warn "scripts/after-merge.sh reported a problem (see above)."
   fi
   keep_runs "$main" "$wt" "$name"
+  review_drop "$main" "$name"
+  port_free "$wt"
   git -C "$main" worktree unlock "$wt" >/dev/null 2>&1
   git -C "$main" worktree remove --force "$wt" >/dev/null 2>&1 || rm -rf "$wt"
   git -C "$main" worktree prune
@@ -271,6 +332,64 @@ Nothing was merged. Claude must update the work copy with the latest project fir
   say "MERGED: '$name' is now in the real project (version $hash)."
   [ -f "$main/.kit/runs/$name/usage.tsv" ] && say "Runs (logs in .kit/runs/$name/):" && sed 's/^/    /' "$main/.kit/runs/$name/usage.tsv"
   say "UNDO: ask Claude \"undo the last feature\" (it will run: git revert -m 1 $hash)"
+}
+
+# ----------------------------------------------------------------- review ---
+# The "Changes waiting" page of a work copy (lib/review-page.mjs): summary, steps to try,
+# screenshots, review, tests and the changes, for the owner to read before the merge question.
+review_url() { # $1=real project $2=name: the page's address (docs website) or its file
+  load_project_conf "$1"
+  if [ -f "$1/$DOCS_DIR/package.json" ]; then printf '%s/_kit/review/%s/\n' "$(cd "$1" && cmd_docs_url)" "$2"
+  else printf '%s/.kit/review/%s/index.html\n' "$1" "$2"; fi
+}
+
+cmd_review() {
+  need_repo
+  local raw="${1:-}" name main wt
+  main="$(main_root)"
+  if [ -z "$raw" ]; then
+    in_workcopy || die "Usage: kit review <name> (or run it inside a work copy)"
+    raw="$(basename "$(here_root)")"
+  fi
+  name="$(clean_name "$raw")"; wt="$main/.claude/worktrees/$name"
+  [ -d "$wt" ] || die "No work copy named '$name'. See: kit status"
+  command -v node >/dev/null || die "node is needed for the review page."
+  exclude_add ".kit/"
+  node "$KIT_DIR/lib/review-page.mjs" build "$wt" "$name" "$main" >/dev/null || die "Could not make the review page."
+  local url; url="$(review_url "$main" "$name")"
+  say "REVIEW PAGE: $url"
+  say "    (every change waiting: ${url%/"$name"/*}/)"
+}
+
+# ------------------------------------------------------------------ shots ---
+# Desktop and phone screenshots (lib/shots.mjs) into .kit/shots/ of this checkout.
+cmd_shots() {
+  if [ "${1:-}" = "setup" ]; then shift; shots_setup "$@"; return; fi
+  need_repo
+  command -v node >/dev/null || die "node is needed for screenshots."
+  KIT_ROOT="$(here_root)" KIT_STATE_DIR="$KIT_STATE_DIR" node "$KIT_DIR/lib/shots.mjs" "$@"
+}
+
+# The kit's own screenshot tool, for projects without Playwright: playwright-core and Chromium
+# (with the system libraries it needs) in $KIT_STATE_DIR/shots. Projects are not changed.
+shots_setup() {
+  local dir="$KIT_STATE_DIR/shots"
+  command -v npm >/dev/null || die "npm is needed (run install.sh again)."
+  mkdir -p "$dir" || die "Cannot create $dir"
+  say "Installing the screenshot tool for the kit in $dir (playwright-core, Chromium and its system libraries)..."
+  [ -f "$dir/package.json" ] || printf '{ "name": "agent-kit-shots", "private": true }\n' > "$dir/package.json"
+  ( cd "$dir" && npm install --no-audit --no-fund playwright-core@1 ) > "$dir/install.log" 2>&1 \
+    || { tail -n 20 "$dir/install.log"; die "Installing playwright-core failed (log: $dir/install.log)"; }
+  ( cd "$dir" && node node_modules/playwright-core/cli.js install --with-deps chromium ) >> "$dir/install.log" 2>&1 \
+    || { tail -n 20 "$dir/install.log"; die "Installing Chromium failed (log: $dir/install.log)"; }
+  say "SHOTS READY: kit shots <address> takes desktop and phone screenshots."
+}
+
+review_drop() { # $1=real project $2=name: keep the page with the run logs, off the waiting list
+  local d="$1/.kit/review/$2"
+  [ -d "$d" ] || return 0
+  mkdir -p "$1/.kit/runs/$2" && rm -rf "$1/.kit/runs/$2/review" && mv "$d" "$1/.kit/runs/$2/review"
+  node "$KIT_DIR/lib/review-page.mjs" index "$1" >/dev/null 2>&1 || true
 }
 
 # ---------------------------------------------------------------- discard ---
@@ -283,6 +402,8 @@ cmd_discard() {
   case "$(pwd -P)/" in "$(readlink -f "$wt")/"*) die "Leave the work copy first (ExitWorktree keep).";; esac
   branch="$(git -C "$wt" symbolic-ref --short -q HEAD || true)"
   keep_runs "$main" "$wt" "$name"
+  review_drop "$main" "$name"
+  port_free "$wt"
   git -C "$main" worktree unlock "$wt" >/dev/null 2>&1
   git -C "$main" worktree remove --force "$wt" >/dev/null 2>&1 || rm -rf "$wt"
   git -C "$main" worktree prune
@@ -551,6 +672,9 @@ cmd_doctor() {
   chk "/feature skill linked" "test -f $HOME/.claude/skills/feature/SKILL.md" "run install.sh"
   chk "/init-project skill linked" "test -f $HOME/.claude/skills/init-project/SKILL.md" "run install.sh"
   chk "/consult skill linked" "test -f $HOME/.claude/skills/consult/SKILL.md" "run install.sh"
+  chk "reviewer agents linked (team check)" "test -f $HOME/.claude/agents/kit-product-reviewer.md && test -f $HOME/.claude/agents/kit-architect-reviewer.md && test -f $HOME/.claude/agents/kit-qa-reviewer.md" "run install.sh"
+  if [ -d "$KIT_STATE_DIR/shots/node_modules/playwright-core" ]; then ok "screenshot tool: the kit's copy (kit shots)"
+  else say "  [i]  screenshot tool: the project's own Playwright, or run: kit shots setup"; fi
   if in_repo; then
     local main; main="$(main_root)"
     say "Project: $main"
@@ -594,7 +718,11 @@ kit - homelab agent kit helper (normally used by Claude, not typed by you)
   kit docs edit on|off       let anyone who can open the docs website change its pages' text in the browser (off by default)
 
 Used by Claude / Codex during /feature, /consult and /init-project:
-  kit start <name> [--anyway]   create a work copy (branch feature/<name>)
+  kit start <name> [--anyway]   create a work copy (branch feature/<name>, its own block of ports)
+  kit ports                     this work copy's ports (KIT_PORT_BASE: tests +0..49, previews +50..99)
+  kit shots [--phone|--desktop] [--name n] [--full] <address>...
+                                desktop and phone screenshots into .kit/shots/ (kit shots setup: install the tool)
+  kit review [<name>]           the "Changes waiting" page (summary, try it, screenshots, review, changes)
   kit save "msg" [--main]       save (commit) - refuses secrets and huge files
   kit test                      run scripts/test.sh, keep output in .kit/
   kit diff [--stat]             changes made in this work copy
@@ -611,6 +739,9 @@ sub="${1:-help}"; shift || true
 case "$sub" in
   start) cmd_start "$@";;
   status) cmd_status "$@";;
+  ports) cmd_ports "$@";;
+  review) cmd_review "$@";;
+  shots) cmd_shots "$@";;
   save) cmd_save "$@";;
   test) cmd_test "$@";;
   diff) cmd_diff "$@";;
