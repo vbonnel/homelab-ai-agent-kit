@@ -717,7 +717,11 @@ kit - homelab agent kit helper (normally used by Claude, not typed by you)
   kit docs edit on|off       let anyone who can open the docs website change its pages' text in the browser (off by default)
 
 Used by Claude / Codex during /feature, /consult and /init-project:
-  kit start <name> [--anyway]   create a work copy (branch feature/<name>)
+  kit start <name> [--anyway]   create a work copy (branch feature/<name>, its own block of ports)
+  kit ports                     this work copy's ports (KIT_PORT_BASE: tests +0..49, previews +50..99)
+  kit shots [--phone|--desktop] [--name n] [--full] <address>...
+                                desktop and phone screenshots into .kit/shots/ (kit shots setup: install the tool)
+  kit review [<name>]           the "Changes waiting" page (summary, try it, screenshots, review, changes)
   kit save "msg" [--main]       save (commit) - refuses secrets and huge files
   kit test                      run scripts/test.sh, keep output in .kit/
   kit diff [--stat]             changes made in this work copy

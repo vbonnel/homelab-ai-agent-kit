@@ -6,6 +6,12 @@ One command to build software using AI in your SWE projects:
 /feature <what you want, in plain words>
 ```
 
+- **A small team for every change**: on a normal-size change, three read-only reviewer agents
+  (product, architect, QA) check the plan before you see it, and real decisions reach you as up
+  to 3 quick choices. Before the merge question, Claude Code's own `/code-review` reviews the
+  work in a fresh context (and `/security-review` for internet-facing projects), the agent takes
+  desktop and phone screenshots and looks at them, and a **Changes waiting** page sums it all up
+  for your phone (see [What each change goes through](#what-each-change-goes-through)).
 - **Model-agnostic builders**: Use your preferred agent—**Claude Code**, **Codex**, or **Gemini CLI**—to architect, write code, run tests, and update documentation directly in an isolated work copy.
 - **Specialist delegation (`consult`)**: Whenever you ask or authorize it, your
   primary agent can delegate read-only reviews, bug investigations, test suggestions, or approach comparisons to **Anthropic**, **OpenAI**, or **Google Gemini** models via direct API calls.
@@ -122,13 +128,48 @@ What happens:
 
 | Step | Who | What |
 |---|---|---|
-| Plan | Builder Agent | reads the code, writes `specs/<name>.md`, asks **"OK?"** |
-| Build & Test | Builder Agent | writes code + tests in work copy, loops until `scripts/test.sh` passes |
-| Docs | Builder Agent | updates docs website pages in `docs/src/content/docs/` |
-| Check | Builder Agent | final diff and acceptance verification against the plan |
-| Merge | You | interactive yes/no prompt; yes = merges into the real project |
+| Plan | Builder Agent | reads the code, writes `specs/<name>.md` (goal, tasks, test plan, "Try it" steps) |
+| Team check | 3 reviewer agents | normal-size changes: product, architect and QA read the plan in parallel; up to 3 quick choices for you |
+| OK? | You | the plan in at most 10 lines; your phone buzzes |
+| Build & Test | Builder Agent | tests first for logic, code in the work copy, loops until `scripts/test.sh` passes (systematic debugging when stuck) |
+| Docs | Builder Agent | updates docs website pages, including the test checklist |
+| Check | `/code-review`, screenshots | independent review in a fresh context, fixes; desktop and phone screenshots; every acceptance check ticked with its proof |
+| Merge | You | the **Changes waiting** page and "Try this" steps, then the yes/no prompt; yes = merges into the real project |
 
 To undo a merged feature, just say: **"undo the last feature"**.
+
+### What each change goes through
+
+- **Team check** (normal-size changes). The agents `kit-product-reviewer`, `kit-architect-reviewer`
+  and `kit-qa-reviewer` (in `claude/agents/`, linked into `~/.claude/agents/`) read the draft plan
+  and answer in 15 lines or fewer: MUST FIX, QUESTION FOR OWNER (with options), SUGGEST. They can
+  only read files and run on Sonnet, to spare your plan's limits. A request too big for one change
+  is split: the other parts wait in `specs/backlog.md`.
+- **Independent review.** `/code-review` (level `low` for small changes, `medium` for normal ones,
+  `high` for database changes or internet-facing projects) reviews the work copy's branch, following
+  the project's `REVIEW.md`. `/security-review` runs too when `AGENTS.md` says `Internet-facing: yes`
+  or the change touches logins, uploads or user input.
+- **Screenshots.** When the change shows on a screen and `AGENTS.md` says how to preview a work copy,
+  the agent starts it with throwaway data and runs `kit shots` (desktop 1440x900, phone 390x844), then
+  looks at the pictures. `kit shots` uses the project's own Playwright, or the kit's copy installed once
+  per container by `kit shots setup` (in `~/.local/state/agent-kit/shots`; projects are not changed).
+- **Changes waiting page.** `kit review` writes `.kit/review/<name>/` in the real project: the goal,
+  the "Try it" steps, the screenshots, the review notes, the last test run and the changes. The docs
+  website serves it at `http://<container-IP>:4321/_kit/review/<name>/` (all waiting changes at
+  `/_kit/review/`). Merging or throwing the work copy away moves it to `.kit/runs/<name>/review/`.
+- **Test checklist.** Each docs website has a "Test checklist" page (`testing.md`): a 2-5 minute tour
+  of the app by hand. Each change adds its "Try it" steps and marks those a test also does.
+- **Own ports.** Each work copy owns 100 ports (`kit ports`: tests `+0..49`, previews `+50..99`);
+  `kit test` gives `KIT_PORT_BASE` to `scripts/test.sh`, so several sessions can test at once.
+- **Phone alerts.** With Remote Control, the session sends a push notification when quick choices
+  or the plan wait for you, when a change is ready to merge, and when it is stuck.
+- **superpowers.** If the [superpowers](https://github.com/obra/superpowers) plugin is installed,
+  `/feature` stays the process and uses four of its skills at fixed steps:
+  test-driven-development, systematic-debugging, receiving-code-review and
+  verification-before-completion. Without it, `/feature` follows its own short versions of them.
+
+**Projects set up with an older kit** get it all with one request:
+`/feature adopt the kit's newer workflow (REVIEW.md, preview, test checklist page, own test ports)`.
 
 ---
 
@@ -201,7 +242,11 @@ or maths in labels show as plain text.
 |---|---|
 | `kit doctor` | checks that everything is installed and configured |
 | `kit version` | shows installed kit version |
-| `kit status` | lists work copies in progress |
+| `kit status` | lists work copies in progress (with their ports) |
+| `kit ports` | the work copy's own ports (`KIT_PORT_BASE`) |
+| `kit shots <address>` | desktop and phone screenshots into `.kit/shots/` |
+| `kit shots setup` | installs the kit's screenshot tool (playwright-core and Chromium) once per container |
+| `kit review [<name>]` | writes the "Changes waiting" page (served by the docs website at `/_kit/review/`) |
 | `consult models` | shows configured delegation providers, approved models, and key status |
 | `consult scope status` | shows whether session delegation is active or off |
 | `consult usage` | shows token and estimated cost usage for specialist calls |
@@ -224,10 +269,12 @@ claude/CLAUDE.md            global rules for Claude (linked into ~/.claude/CLAUD
 claude/settings.json        permissions for Claude (merged into ~/.claude/settings.json)
 claude/skills/feature/      the /feature command
 claude/skills/consult/      the /consult command for specialist delegation
-claude/skills/init-project/ the /init-project command + project templates
+claude/skills/init-project/ the /init-project command + project templates (AGENTS.md, REVIEW.md, test.sh...)
+claude/agents/              read-only reviewer agents for /feature's team check (product, architect, QA)
 codex/AGENTS.md             global rules for Codex (linked into ~/.codex/AGENTS.md)
 templates/docs/             the standard docs website (Starlight, diagrams drawn by pele, diagram and picture zoom, SVG and code copy, version pill, page actions, Export button, Edit button, picture checks)
-lib/                        helpers (consult.mjs, docs web server and its page saving, docs upgrade, settings merge)
+lib/                        helpers (consult.mjs, docs web server and its page saving, docs upgrade, settings merge,
+                            review-page.mjs for kit review, shots.mjs for kit shots)
 ```
 
 ## Settings (per project)
@@ -276,6 +323,11 @@ CONSULT_MAX_COST_CALL_USD=0.50
 CONSULT_MAX_COST_DAILY_USD=5.00
 CONSULT_MAX_CALLS_SESSION=15
 ```
+
+The kit's own state (never in a project): `~/.local/state/agent-kit/` (`KIT_STATE_DIR`), with
+`ports/` (which work copy owns which block of ports; an entry whose work copy is gone is reused) and
+`shots/` (the screenshot tool, after `kit shots setup`). Blocks are taken from port 20000 to 29999
+(`KIT_PORT_FIRST`, `KIT_PORT_LAST` in the environment change that).
 
 Before each call, consult checks a worst-case cost (prompt + `CONSULT_MAX_OUTPUT_TOKENS`
 answer) against `CONSULT_MAX_COST_CALL_USD`, so raising the output limit can block

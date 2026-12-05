@@ -337,3 +337,12 @@ test('init-project: REVIEW.md, preview and internet-facing lines, test checklist
     assert.ok(skill.includes(w), w);
   }
 });
+
+test('kit help and the README list the new commands', () => {
+  const help = spawnSync('bash', [KIT, 'help'], { encoding: 'utf8' }).stdout;
+  for (const c of ['kit ports', 'kit review', 'kit shots']) assert.ok(help.includes(c), `help: ${c}`);
+  const readme = read('README.md');
+  for (const c of ['kit ports', 'kit review', 'kit shots setup', 'kit-qa-reviewer', 'REVIEW.md', '/_kit/review/', 'superpowers']) {
+    assert.ok(readme.includes(c), `README: ${c}`);
+  }
+});
