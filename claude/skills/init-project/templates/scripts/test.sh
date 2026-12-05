@@ -15,6 +15,15 @@ mkdir -p .kit
 BASE="${KIT_PORT_BASE:-18000}"
 # export PORT=$((BASE + 1))         # the app the tests start (Playwright webServer, API tests...)
 
+# --- Browser check (web apps): the main pages on desktop and phone ------------------
+# Starts the app with throwaway data on its own port, then `kit shots --check` opens each page
+# and fails on an HTTP error, a script or console error, a failed request, or a page wider than
+# a phone. Needs `kit shots setup` once per container (or the project's own Playwright).
+# PORT=$((BASE + 1)) APP_DATA_DIR="$ROOT/.kit/test-data" node server.js > .kit/app.log 2>&1 &
+# APP=$!; trap 'kill $APP 2>/dev/null' EXIT
+# kit shots --check "http://127.0.0.1:$((BASE + 1))/" "http://127.0.0.1:$((BASE + 1))/settings" \
+#   || { tail -20 .kit/app.log; echo "Browser check FAILED"; exit 1; }
+
 # --- Safe settings for tests (these override anything in .env) ---------------
 # export DATABASE_URL="sqlite:///$ROOT/.kit/test.db"
 # export DB_HOST="127.0.0.1"; export DB_NAME="app_test"

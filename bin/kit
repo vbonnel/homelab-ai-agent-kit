@@ -70,8 +70,9 @@ port_alloc() { # $1=work copy folder -> prints the block's first port
     f="$reg/$base"
     if [ -e "$f" ]; then
       owner="$(head -n1 "$f" 2>/dev/null)"
-      [ -z "$owner" ] && continue                  # being written by another `kit start` right now
-      [ -d "$owner" ] && continue
+      # empty: being written by another `kit start` right now, unless left so for over a minute
+      [ -z "$owner" ] && [ -z "$(find "$f" -mmin +1 2>/dev/null)" ] && continue
+      [ -n "$owner" ] && [ -d "$owner" ] && continue
       [ "$(head -n1 "$f" 2>/dev/null)" = "$owner" ] && rm -f "$f"   # stale: its work copy is gone
     fi
     port_busy "$base" && continue
@@ -337,10 +338,25 @@ Nothing was merged. Claude must update the work copy with the latest project fir
 # ----------------------------------------------------------------- review ---
 # The "Changes waiting" page of a work copy (lib/review-page.mjs): summary, steps to try,
 # screenshots, review, tests and the changes, for the owner to read before the merge question.
-review_url() { # $1=real project $2=name: the page's address (docs website) or its file
+review_url() { # $1=real project $2=name: the docs website's address when it serves review pages, else the file
   load_project_conf "$1"
-  if [ -f "$1/$DOCS_DIR/package.json" ]; then printf '%s/_kit/review/%s/\n' "$(cd "$1" && cmd_docs_url)" "$2"
-  else printf '%s/.kit/review/%s/index.html\n' "$1" "$2"; fi
+  if [ -f "$1/$DOCS_DIR/package.json" ]; then
+    local port unit i; port="$(cd "$1" && docs_port)"
+    if ! review_served "$port"; then
+      # A docs server started before this kit version has no review pages yet: restart it
+      unit="agent-kit-docs-$(clean_name "$(basename "$1")")"
+      if command -v systemctl >/dev/null 2>&1 && systemctl is-active -q "$unit" 2>/dev/null \
+         && systemctl restart "$unit" >/dev/null 2>&1; then
+        for i in 1 2 3 4 5 6 7 8 9 10; do review_served "$port" && break; sleep 0.5; done
+      fi
+    fi
+    if review_served "$port"; then printf '%s/_kit/review/%s/\n' "$(cd "$1" && cmd_docs_url)" "$2"; return; fi
+  fi
+  printf '%s/.kit/review/%s/index.html\n' "$1" "$2"
+}
+review_served() { # $1=port: does a docs server on this machine answer with the review pages?
+  node -e 'fetch(`http://127.0.0.1:${process.argv[1]}/_kit/review/`, { redirect: "manual", signal: AbortSignal.timeout(3000) })
+    .then((r) => process.exit(r.status === 200 ? 0 : 1), () => process.exit(1))' "$1" 2>/dev/null
 }
 
 cmd_review() {
@@ -356,9 +372,13 @@ cmd_review() {
   command -v node >/dev/null || die "node is needed for the review page."
   exclude_add ".kit/"
   node "$KIT_DIR/lib/review-page.mjs" build "$wt" "$name" "$main" >/dev/null || die "Could not make the review page."
-  local url; url="$(review_url "$main" "$name")"
+  local url all; url="$(review_url "$main" "$name")"
+  case "$url" in
+    */index.html) all="${url%/"$name"/index.html}/index.html" ;;
+    *) all="${url%/"$name"/}/" ;;
+  esac
   say "REVIEW PAGE: $url"
-  say "    (every change waiting: ${url%/"$name"/*}/)"
+  say "    (every change waiting: $all)"
 }
 
 # ------------------------------------------------------------------ shots ---
@@ -720,8 +740,9 @@ kit - homelab agent kit helper (normally used by Claude, not typed by you)
 Used by Claude / Codex during /feature, /consult and /init-project:
   kit start <name> [--anyway]   create a work copy (branch feature/<name>, its own block of ports)
   kit ports                     this work copy's ports (KIT_PORT_BASE: tests +0..49, previews +50..99)
-  kit shots [--phone|--desktop] [--name n] [--full] <address>...
-                                desktop and phone screenshots into .kit/shots/ (kit shots setup: install the tool)
+  kit shots [--check] [--phone|--desktop] [--name n] [--full] <address>...
+                                desktop and phone screenshots into .kit/shots/ (--check: a smoke test for
+                                scripts/test.sh; kit shots setup: install the tool)
   kit review [<name>]           the "Changes waiting" page (summary, try it, screenshots, review, changes)
   kit save "msg" [--main]       save (commit) - refuses secrets and huge files
   kit test                      run scripts/test.sh, keep output in .kit/
