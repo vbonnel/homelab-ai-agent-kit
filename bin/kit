@@ -360,6 +360,30 @@ cmd_review() {
   say "    (every change waiting: ${url%/"$name"/*}/)"
 }
 
+# ------------------------------------------------------------------ shots ---
+# Desktop and phone screenshots (lib/shots.mjs) into .kit/shots/ of this checkout.
+cmd_shots() {
+  if [ "${1:-}" = "setup" ]; then shift; shots_setup "$@"; return; fi
+  need_repo
+  command -v node >/dev/null || die "node is needed for screenshots."
+  KIT_ROOT="$(here_root)" KIT_STATE_DIR="$KIT_STATE_DIR" node "$KIT_DIR/lib/shots.mjs" "$@"
+}
+
+# The kit's own screenshot tool, for projects without Playwright: playwright-core and Chromium
+# (with the system libraries it needs) in $KIT_STATE_DIR/shots. Projects are not changed.
+shots_setup() {
+  local dir="$KIT_STATE_DIR/shots"
+  command -v npm >/dev/null || die "npm is needed (run install.sh again)."
+  mkdir -p "$dir" || die "Cannot create $dir"
+  say "Installing the screenshot tool for the kit in $dir (playwright-core, Chromium and its system libraries)..."
+  [ -f "$dir/package.json" ] || printf '{ "name": "agent-kit-shots", "private": true }\n' > "$dir/package.json"
+  ( cd "$dir" && npm install --no-audit --no-fund playwright-core@1 ) > "$dir/install.log" 2>&1 \
+    || { tail -n 20 "$dir/install.log"; die "Installing playwright-core failed (log: $dir/install.log)"; }
+  ( cd "$dir" && node node_modules/playwright-core/cli.js install --with-deps chromium ) >> "$dir/install.log" 2>&1 \
+    || { tail -n 20 "$dir/install.log"; die "Installing Chromium failed (log: $dir/install.log)"; }
+  say "SHOTS READY: kit shots <address> takes desktop and phone screenshots."
+}
+
 review_drop() { # $1=real project $2=name: keep the page with the run logs, off the waiting list
   local d="$1/.kit/review/$2"
   [ -d "$d" ] || return 0
@@ -709,6 +733,7 @@ case "$sub" in
   status) cmd_status "$@";;
   ports) cmd_ports "$@";;
   review) cmd_review "$@";;
+  shots) cmd_shots "$@";;
   save) cmd_save "$@";;
   test) cmd_test "$@";;
   diff) cmd_diff "$@";;

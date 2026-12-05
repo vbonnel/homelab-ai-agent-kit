@@ -224,3 +224,38 @@ test('docs server: serves .kit/review at /_kit/review/, nothing else of the proj
     server.close();
   }
 });
+
+// ------------------------------------------------------------------- screenshots ---
+
+const shotsLib = () => import('../lib/shots.mjs');
+
+test('shots: arguments, views and file names', async () => {
+  const { parseShotArgs, shotFileName, VIEWS } = await shotsLib();
+  const d = parseShotArgs(['http://127.0.0.1:20150/']);
+  assert.deepEqual(d.urls, ['http://127.0.0.1:20150/']);
+  assert.equal(d.out, '.kit/shots');
+  assert.deepEqual(d.views, ['desktop', 'phone']);
+  assert.equal(d.full, false);
+  const p = parseShotArgs(['--phone', '--name', 'preview', '--full', '--wait', '500', '--out', 'x', 'http://a/b']);
+  assert.deepEqual(p.views, ['phone']);
+  assert.equal(p.name, 'preview');
+  assert.equal(p.full, true);
+  assert.equal(p.wait, 500);
+  assert.equal(p.out, 'x');
+  assert.deepEqual(parseShotArgs(['--desktop', 'http://a/']).views, ['desktop']);
+  assert.deepEqual(VIEWS.desktop, { width: 1440, height: 900 });
+  assert.deepEqual(VIEWS.phone, { width: 390, height: 844 });
+  assert.equal(shotFileName('http://127.0.0.1:20150/', 'phone'), 'home-phone.png');
+  assert.equal(shotFileName('http://127.0.0.1:20150/week/2026-12-07?x=1', 'desktop'), 'week-2026-12-07-desktop.png');
+  assert.equal(shotFileName('http://h/any', 'phone', 'preview'), 'preview-phone.png');
+  assert.equal(shotFileName('http://h/any', 'phone', 'preview', 2), 'preview-2-phone.png');
+  assert.throws(() => parseShotArgs([]), /address/);
+  assert.throws(() => parseShotArgs(['ftp://x/']), /http/);
+});
+
+test('kit shots: without Playwright it says how to set it up (exit 3)', () => {
+  const p = project();
+  const r = p.kit(['shots', 'http://127.0.0.1:31580/']);
+  assert.equal(r.status, 3, r.stdout + r.stderr);
+  assert.match(r.stdout + r.stderr, /kit shots setup/);
+});
