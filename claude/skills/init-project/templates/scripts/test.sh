@@ -9,6 +9,12 @@ MAIN="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"   #
 cd "$ROOT"; export ROOT MAIN
 mkdir -p .kit
 
+# --- Ports: each work copy has its own block (kit start), so two sessions can test at once --
+# `kit test` gives KIT_PORT_BASE (empty in the real project: the default below is used).
+# Any server the tests start listens on BASE+0..49, never on a fixed port.
+BASE="${KIT_PORT_BASE:-18000}"
+# export PORT=$((BASE + 1))         # the app the tests start (Playwright webServer, API tests...)
+
 # --- Safe settings for tests (these override anything in .env) ---------------
 # export DATABASE_URL="sqlite:///$ROOT/.kit/test.db"
 # export DB_HOST="127.0.0.1"; export DB_NAME="app_test"
