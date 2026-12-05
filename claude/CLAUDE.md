@@ -19,6 +19,17 @@ project on this machine.
   ExitWorktree tool (action "keep") exactly as the /feature skill describes.
   Work copies are cleaned up by `kit merge` or `kit discard`, never by hand.
 - New projects, or projects without AGENTS.md: suggest `/init-project` first.
+- Process skills: in a project with AGENTS.md, `/feature` is the process for every
+  change. When the superpowers plugin is installed, don't start its brainstorming,
+  writing-plans, using-git-worktrees, executing-plans, subagent-driven-development
+  or finishing-a-development-branch skills for project changes: `/feature` does
+  those steps and names the superpowers skills it uses (test-driven-development,
+  systematic-debugging, receiving-code-review, verification-before-completion).
+  For anything that is not a project change (questions, research) superpowers
+  applies as usual.
+- Ports: each work copy owns a block of ports (`kit ports`). Tests and any app
+  started by hand use them, never a fixed port: other sessions may be working in
+  the same container.
 - Save with `kit save "message"` (it refuses secrets). Never use `git add .`
   or `git commit` directly in the real project.
 

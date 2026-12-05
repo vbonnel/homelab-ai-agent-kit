@@ -12,6 +12,10 @@ Restart needed after merge: no | yes - <which service>
 ## Not doing
 <What is explicitly out of scope, to avoid over-building.>
 
+## Assumptions
+<Normal size only. What you decided that the request didn't say (1-5 lines), and the owner's
+answers to the team check's questions.>
+
 ## Current situation
 <Normal size only. The relevant files and how they work today.>
 
@@ -19,13 +23,33 @@ Restart needed after merge: no | yes - <which service>
 <File by file. Be exact: file path, function/class, new behaviour, edge cases.>
 - `path/to/file.py`: ...
 
-## Tests to add or update
-<Which tests, what they check. How they avoid the real database and outside
-services (per AGENTS.md: throwaway test database, fakes, mocks).>
+## Tasks
+<Normal size only. In order; each one small, with the test that proves it, e.g.
+1. `server/x.ts` `nextWeek()` + unit test "nextWeek skips to Monday" (test first)
+2. `web/src/Preview.tsx` switch + browser test "weekend first on phone and desktop">
+
+## Test plan
+<Which tests, what they check: unit (logic, written first), API, browser (desktop and phone, when
+the project has browser tests), what existing tests already cover. How they avoid the real
+database and outside services, and use their own ports (KIT_PORT_BASE), per AGENTS.md.>
+
+## Try it
+<For the owner, on the real app after the merge, 1-2 minutes. 1-5 steps, each saying what they
+should see. Marked (auto: <test name>) when a test also does it.>
+1. <Open ..., do ..., you should see ...>
 
 ## Acceptance checks
+<Each one ticked only with its proof next to it: a test name, a command and its result, or a
+screenshot file.>
 - [ ] <Something checkable: "running X with Y gives Z">
 - [ ] `scripts/test.sh` passes
+
+## Team check
+<Normal size only, after the reviewers: what changed because of whom, in 2-6 lines.>
+
+## Review
+<At the final check: code review (and security review) findings fixed / not fixed (why);
+follow-ups added to specs/backlog.md.>
 
 ## Implementation notes
 <Anything else: style to follow, traps to avoid, files not to touch.>

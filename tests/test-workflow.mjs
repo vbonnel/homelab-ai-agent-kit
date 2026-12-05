@@ -285,3 +285,39 @@ test('install.sh links the reviewer agents, uninstall removes them, kit doctor c
   assert.match(sh, /removed agent/);
   assert.match(read('bin/kit'), /reviewer agents linked/);
 });
+
+// ------------------------------------------------------------------- /feature contract ---
+
+test('/feature: team check, superpowers steps, screens, independent review, evidence, alerts', () => {
+  const s = read('claude/skills/feature/SKILL.md');
+  const words = [
+    ...AGENTS, 'Skill tool', '`code-review`', '`security-review`', 'select:PushNotification', 'kit shots', 'kit review',
+    'kit ports', 'superpowers:systematic-debugging', 'superpowers:test-driven-development',
+    'superpowers:verification-before-completion', 'superpowers:receiving-code-review', 'specs/backlog.md',
+    'REVIEW.md', 'testing.md', 'Try it', 'Internet-facing: yes', 'How to preview a work copy',
+  ];
+  for (const word of words) assert.ok(s.includes(word), word);
+  assert.match(s, /`low`[\s\S]{0,80}`medium`[\s\S]{0,120}`high`/);
+  assert.match(s, /never `max` or `ultra`/i);
+  assert.doesNotMatch(s, /two questions/i);
+});
+
+test('spec template: assumptions, tasks, test plan, try-it steps, team check, review', () => {
+  const t = read('claude/skills/feature/spec-template.md');
+  for (const h of ['## Assumptions', '## Tasks', '## Test plan', '## Try it', '## Team check', '## Review']) assert.ok(t.includes(h), h);
+});
+
+test('global rules: /feature is the process, superpowers used at its steps, own ports', () => {
+  const c = read('claude/CLAUDE.md');
+  for (const word of ['superpowers', 'brainstorming', 'using-git-worktrees', 'finishing-a-development-branch', 'kit ports']) {
+    assert.ok(c.includes(word), word);
+  }
+});
+
+test('settings: the new kit commands and reviews are allowed, shots setup asks first', () => {
+  const s = JSON.parse(read('claude/settings.json'));
+  for (const rule of ['Bash(kit ports)', 'Bash(kit review)', 'Bash(kit review *)', 'Bash(kit shots *)', 'Skill(code-review)', 'Skill(security-review)']) {
+    assert.ok(s.permissions.allow.includes(rule), rule);
+  }
+  assert.ok(s.permissions.ask.includes('Bash(kit shots setup*)'));
+});
