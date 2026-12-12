@@ -11,6 +11,7 @@ Request from the owner: **$ARGUMENTS**
 You remain the primary orchestrating agent. External models invoked through `consult` act strictly as read-only specialist assistants—they have no shell access and never edit files directly.
 
 ## Ground rules
+0. **Tasks**: `consult review`, `consult investigate`, `consult tests`, `consult compare`, `consult ask`.
 1. **Opt-in only**: Never call `consult` unless the owner explicitly requested this delegation (pass `--authorized-once`) or enabled a session scope (`consult scope enable ...`).
 2. **Scope management**:
    - If the owner asks to enable delegation for the session (e.g. "enable Gemini reviews for this session" or `/consult scope enable ...`), run:

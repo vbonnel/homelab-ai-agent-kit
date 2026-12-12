@@ -1,9 +1,42 @@
 {
-  "_comment": "Merged into ~/.claude/settings.json by install.sh. Only the rules below are managed by the kit; your own settings are kept.",
+  "_comment": "Merged into ~/.claude/settings.json by install.sh. Only the rules and values below are managed by the kit (env, model, attribution and skillOverrides are set only if you have not set them yourself); your own settings are kept.",
   "model": "opus",
-  "attribution": { "commit": "", "pr": "" },
+  "attribution": {
+    "commit": "",
+    "pr": ""
+  },
   "env": {
-    "BASH_MAX_TIMEOUT_MS": "3600000"
+    "BASH_MAX_TIMEOUT_MS": "3600000",
+    "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "300000",
+    "ENABLE_CLAUDEAI_MCP_SERVERS": "false"
+  },
+  "skillOverrides": {
+    "anthropic-skills:docx": "off",
+    "anthropic-skills:pptx": "off",
+    "anthropic-skills:xlsx": "off",
+    "anthropic-skills:docs": "off",
+    "anthropic-skills:deep-research": "off",
+    "anthropic-skills:morning": "off",
+    "anthropic-skills:computer-use": "off",
+    "anthropic-skills:chrome-browser": "off",
+    "anthropic-skills:built-in-browser": "off",
+    "anthropic-skills:google-workspace": "off",
+    "anthropic-skills:import-memory": "off",
+    "anthropic-skills:skill-creator": "off",
+    "claude-approvals": "off",
+    "plugin-authoring": "off",
+    "keybindings-help": "off",
+    "schedule": "off",
+    "loop": "off",
+    "superpowers:brainstorming": "off",
+    "superpowers:writing-plans": "off",
+    "superpowers:executing-plans": "off",
+    "superpowers:subagent-driven-development": "off",
+    "superpowers:using-git-worktrees": "off",
+    "superpowers:finishing-a-development-branch": "off",
+    "superpowers:dispatching-parallel-agents": "off",
+    "superpowers:writing-skills": "off",
+    "superpowers:diagnosing-superpowers": "off"
   },
   "permissions": {
     "allow": [

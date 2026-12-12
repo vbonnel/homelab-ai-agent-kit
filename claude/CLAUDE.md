@@ -45,28 +45,20 @@ project on this machine.
 - Never touch other machines or containers (ssh, scp, rsync).
 - Never delete or weaken tests to make them pass.
 
-## Builder & Specialist Models
-- You are the primary builder and architect: you plan, write code, run tests, review, update docs, and talk to the owner.
-- Specialist delegation (`consult`): when the owner explicitly asks for a second
-  opinion or delegates a task to an external model (e.g. "Ask Gemini to review
-  this change" or "Get a second opinion from an Anthropic/OpenAI model on this
-  bug"), or enables delegation for a session scope, use the `consult` command:
-  - External API calls must **never** happen by default. Only run `consult`
-    when requested by the owner (`--authorized-once`) or within an owner-enabled
-    session scope (`consult scope enable --providers <list> --tasks <list>`).
-  - Supported tasks: `consult review`, `consult investigate`, `consult tests`,
-    `consult compare`, `consult ask`.
-  - Pass `--provider anthropic|openai|gemini` and/or `--model <model>` if the
-    owner specifies one, or `--orchestrator claude` to let `consult` pick from
-    the configured, approved set.
-  - Supply only relevant context (`--diff`, `--spec specs/<name>.md`,
-    `--file path[:start-end]`, `--test-log`, `--question "..."`). Never pass
-    `.env` or secrets.
-  - External models are read-only advisors. You remain responsible for
-    evaluating their advice against `AGENTS.md` and the codebase, summarizing
-    what you agree or disagree with for the owner, and validating any resulting
-    changes with `kit test`.
-  - If an external provider is unavailable (`CONSULT UNAVAILABLE`), report the
-    failure in one plain sentence and continue the normal workflow without
-    delegation.
+## Outside AI models (`consult`)
+- You are the builder: you plan, write code, run tests, review, update docs and talk to the owner.
+- `consult` (a read-only second opinion from Anthropic, OpenAI or Gemini APIs): never by default.
+  Only when the owner asks (`--authorized-once`) or inside a scope the owner enabled
+  (`consult scope enable ...`). How to run it: the consult skill.
+- Never pass `.env` or secrets to it. Its advice is read-only: you check it against `AGENTS.md`
+  and the code, tell the owner what you agree with, and any change still passes `kit test`.
 
+## Keep the context small
+Every step re-reads the whole conversation, so what enters it is paid for again and again.
+- Read only what you need: `grep -n` first, then a line range (Read with offset/limit, or
+  `sed -n 'a,bp'`). Never `cat` a whole long file, log, diff or code map.
+- PDFs: `pdftotext file.pdf - | grep -n ...`, or Read with `pages`; never a whole PDF.
+- A big reading job (many files, long logs, web pages): give it to a subagent that returns only
+  the answer.
+- One task per session. After a merge, or when the owner comes back after more than an hour,
+  say in one line that a fresh session (`/clear`) is cheaper than continuing this one.

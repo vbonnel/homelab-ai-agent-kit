@@ -274,7 +274,7 @@ bin/kit                     helper commands (work copies, save, test, merge, doc
 bin/consult                 delegates read-only tasks to Anthropic, OpenAI, or Gemini APIs
 prompts/                    prompts for consult (review, investigate, tests, compare, ask)
 claude/CLAUDE.md            global rules for Claude (linked into ~/.claude/CLAUDE.md)
-claude/settings.json        permissions for Claude (merged into ~/.claude/settings.json)
+claude/settings.json        permissions, context size and skill list for Claude (merged into ~/.claude/settings.json)
 claude/skills/feature/      the /feature command
 claude/skills/consult/      the /consult command for specialist delegation
 claude/skills/init-project/ the /init-project command + project templates (AGENTS.md, REVIEW.md, test.sh...)
@@ -284,6 +284,25 @@ templates/docs/             the standard docs website (Starlight, diagrams drawn
 lib/                        helpers (consult.mjs, docs web server and its page saving, docs upgrade, settings merge,
                             review-page.mjs for kit review, shots.mjs for kit shots)
 ```
+
+## Fewer tokens per change
+
+Every step of a Claude session re-reads the whole conversation, so most tokens go to carrying old
+context, not to the rules files. The kit's `claude/settings.json` therefore sets, only where you
+have not set them yourself:
+- `CLAUDE_CODE_AUTO_COMPACT_WINDOW=300000`: a session is summarized at 300k tokens instead of
+  growing towards the 1M window.
+- `ENABLE_CLAUDEAI_MCP_SERVERS=false`: the claude.ai connectors (mail, calendar, drive...) are not
+  loaded in project containers.
+- `skillOverrides`: skills a project container never uses (office files, browsers, superpowers'
+  planning skills that `/feature` replaces...) are off, so their descriptions leave every request.
+  `/feature`, `/consult`, `/code-review`, `/security-review`, `pdf` and the superpowers skills
+  `/feature` uses stay on.
+
+`CLAUDE.md` adds "Keep the context small" (read ranges, not whole files; PDFs through `pdftotext`;
+big reading jobs to a subagent; one task per session), and `/feature` ends by saying that a new task
+is cheaper in a fresh session (`/clear`). To keep a skill, set it to `"on"` in your own
+`~/.claude/settings.json`: the kit never overwrites a value you set.
 
 ## Settings (per project)
 

@@ -225,8 +225,9 @@ If the project has a docs website (`docs/`, or `DOCS_DIR` in `.agentkit`):
    - New settings: tell the owner the exact key names to add with `nano .env`.
    - Restart needed and no `scripts/after-merge.sh`: tell the owner the
      restart command from AGENTS.md and offer to run it.
-6. End with one short message: done, the docs link (`kit docs url`), and
-   "to undo, say: undo the last feature".
+6. End with one short message: done, the docs link (`kit docs url`),
+   "to undo, say: undo the last feature", and "a new task is cheaper in a fresh
+   session (/clear)".
 
 ## Undo (when the owner asks)
 Find the merge with `git log --merges --oneline -n 5` in the real project,
