@@ -538,3 +538,49 @@ test('kit help and the README list the new commands', () => {
     assert.ok(readme.includes(c), `README: ${c}`);
   }
 });
+
+// ------------------------------------------------------------------- token diet ---
+
+test('settings: context window, no claude.ai connectors, unused skills off, kit skills kept', () => {
+  const s = JSON.parse(read('claude/settings.json'));
+  assert.equal(s.env.CLAUDE_CODE_AUTO_COMPACT_WINDOW, '300000');
+  assert.equal(s.env.ENABLE_CLAUDEAI_MCP_SERVERS, 'false');
+  for (const k of ['anthropic-skills:docx', 'anthropic-skills:computer-use', 'superpowers:brainstorming', 'superpowers:writing-plans']) {
+    assert.equal(s.skillOverrides[k], 'off', k);
+  }
+  for (const k of ['feature', 'consult', 'init-project', 'code-review', 'security-review', 'anthropic-skills:pdf',
+    'superpowers:test-driven-development', 'superpowers:systematic-debugging', 'superpowers:receiving-code-review',
+    'superpowers:verification-before-completion']) {
+    assert.equal(s.skillOverrides[k], undefined, `${k} must stay on`);
+  }
+});
+
+test('merge-settings: skillOverrides set only where unset, --remove undoes only the kit values', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kit-merge-'));
+  const kitPath = join(dir, 'kit.json');
+  const userPath = join(dir, 'settings.json');
+  writeFileSync(kitPath, JSON.stringify({ env: { A: '1' }, skillOverrides: { x: 'off', y: 'off' }, permissions: { allow: ['Bash(kit test)'] } }));
+  writeFileSync(userPath, JSON.stringify({ skillOverrides: { y: 'on' }, env: { A: 'mine' } }));
+  const merge = (...a) => execFileSync('node', [join(KIT_DIR, 'lib/merge-settings.mjs'), kitPath, userPath, ...a], { encoding: 'utf8' });
+  merge();
+  let u = JSON.parse(readFileSync(userPath, 'utf8'));
+  assert.deepEqual(u.skillOverrides, { y: 'on', x: 'off' });
+  assert.equal(u.env.A, 'mine');
+  assert.ok(u.permissions.allow.includes('Bash(kit test)'));
+  merge();   // a second run changes nothing
+  assert.deepEqual(JSON.parse(readFileSync(userPath, 'utf8')).skillOverrides, { y: 'on', x: 'off' });
+  merge('--remove');
+  u = JSON.parse(readFileSync(userPath, 'utf8'));
+  assert.deepEqual(u.skillOverrides, { y: 'on' });
+  assert.equal(u.env.A, 'mine');
+});
+
+test('global rules: consult safety kept in short form, context rules, fresh session after a merge', () => {
+  const c = read('claude/CLAUDE.md');
+  for (const w of ['never by default', '--authorized-once', 'consult scope enable', 'Never pass `.env` or secrets', 'kit test',
+    '## Keep the context small', 'pdftotext', 'subagent', '/clear']) {
+    assert.ok(c.includes(w), w);
+  }
+  assert.ok(read('claude/skills/consult/SKILL.md').includes('`consult compare`'));
+  assert.ok(read('claude/skills/feature/SKILL.md').includes('fresh\n   session (/clear)'));
+});
