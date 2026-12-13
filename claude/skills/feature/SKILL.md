@@ -32,22 +32,17 @@ little time and often works from a phone: short plain messages, no git jargon.
   the project's folder name, only at these four moments: quick choices wait, the
   plan is ready, the change is ready to merge, you are stuck. Never for progress. E.g. `my-app: plan ready for "dark-mode" - waiting for your OK`.
 - **Superpowers** (when that plugin is installed): use only the skills this file
-  names, at the step that names them. /feature replaces its brainstorming,
-  writing-plans, using-git-worktrees, executing-plans, subagent-driven-development
-  and finishing-a-development-branch. Without the plugin, follow the short
+  names, at the step that names them. Without the plugin, follow the short
   versions written here.
 - **Own ports**: each work copy owns ports (`kit ports`): tests get
   `KIT_PORT_BASE` from `kit test`; an app you start by hand uses the preview
   range. Never a fixed port: other sessions may be testing at the same time.
 - Long commands (`kit test`, `kit merge`, `kit docs build`) can take many minutes:
   run them with the Bash `timeout` set to 3600000.
-- Specialist delegation (`consult`): never call external APIs (`consult`) by
-  default. If the owner explicitly asks for an external review, bug investigation,
-  test suggestions, or approach comparison—or has enabled a session scope with
-  `consult scope enable`—run `consult <review|investigate|tests|compare|ask>`
-  with the relevant `--spec`, `--diff`, `--file`, or `--test-log` flags. Evaluate
-  its advice critically yourself; if a provider is unavailable, report it in one
-  line and continue the workflow normally.
+- **Outside AI models** (`consult`): never by default; only when the owner asks
+  (`--authorized-once`) or inside a scope the owner enabled (`consult scope enable`).
+  How to run it: the consult skill. Check its advice yourself; provider unavailable:
+  say so in one line and go on.
 - Never weaken or delete tests. Never read `.env`. Never touch a real database
   or real outside services (see AGENTS.md).
 
@@ -116,7 +111,6 @@ little time and often works from a phone: short plain messages, no git jargon.
 
 ## Step 3 - Build & test
 1. `Status: building`. Work through the spec's tasks in order, in the work copy.
-   Follow workspace standards and idiomatic practices.
    - Logic, data and API changes: **test first**. Write the test, run it, see it
      fail for the right reason, then write the code
      (superpowers:test-driven-development when installed). Look-only changes
@@ -137,8 +131,6 @@ little time and often works from a phone: short plain messages, no git jargon.
      touching code; one change at a time, then run again.
    - Still failing after 5 rounds: save, alert the phone ("stuck"), tell the
      owner in plain words what fails and what you tried, and ask how to go on.
-   - If an external perspective is requested by the owner, use `consult investigate`
-     or `consult review` with `--authorized-once`.
 4. `Status: tests passed`, `kit save "tests passed: <name>"`.
 
 ## Step 4 - Docs
@@ -159,7 +151,7 @@ If the project has a docs website (`docs/`, or `DOCS_DIR` in `.agentkit`):
 4. `kit save "docs: <name>"`.
 
 ## Step 5 - Final check (you, a fresh reviewer, the screens)
-1. `kit diff --stat`, then `kit diff` and read your changes.
+1. `kit diff --stat`: only the files the spec names changed; undo or explain anything else.
 2. **Independent review**: run Claude Code's own review with the Skill tool,
    skill `code-review`, the level as its argument: `low` for a small change,
    `medium` for a normal one, `high` when the spec has a database change or
