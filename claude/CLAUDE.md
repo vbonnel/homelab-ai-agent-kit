@@ -14,10 +14,8 @@ project on this machine.
 ## How changes are made
 - Any change to a project's code, docs or config goes through the `/feature`
   skill, even if the owner didn't type /feature. Small fixes get a tiny plan.
-- Standing instruction: /feature work always happens in a worktree. Use the
-  EnterWorktree tool (with the `path` that `kit start` prints) and the
-  ExitWorktree tool (action "keep") exactly as the /feature skill describes.
-  Work copies are cleaned up by `kit merge` or `kit discard`, never by hand.
+- /feature work happens in a work copy, entered and left as the /feature skill
+  describes. Work copies are removed only by `kit merge` or `kit discard`, never by hand.
 - New projects, or projects without AGENTS.md: suggest `/init-project` first.
 - Process skills: in a project with AGENTS.md, `/feature` is the process for every
   change. When the superpowers plugin is installed, don't start its brainstorming,
