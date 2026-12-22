@@ -143,6 +143,7 @@ If the project has a docs website (`docs/`, or `DOCS_DIR` in `.agentkit`):
      2-5 minute tour), and mark the steps a test now covers with the test's name.
    Diagrams: ```mermaid blocks; mark boxes with `:::service`, `:::data`, `:::external`... (list
    in `docs/src/diagrams/theme.css`).
+   An interactive illustration (a picture the reader can move): use the illustration skill.
    Pictures: put them in `docs/src/` (e.g. `docs/src/assets/`), never in `docs/public/`.
 2. `kit docs build` to verify there are no compilation or broken link issues. A diagram with an
    error stops the build and names the page and line: fix the diagram. A picture that is too big

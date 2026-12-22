@@ -1,0 +1,56 @@
+---
+/**
+ * agent-kit: managed file. `kit docs upgrade` replaces it with the kit's newest version;
+ * delete this line to keep your own version instead.
+ *
+ * The smallest complete illustration, to copy: `kit docs illustrations new MyName`.
+ * One question ("how does the height change with the number of blocks?"), a slider, Play, Reset.
+ */
+import Frame from '../Frame.astro';
+import Scene from '../Scene.astro';
+import Controls from '../Controls.astro';
+import { most, picture, start, words } from './starter';
+---
+
+<Frame title="How tall is the stack?">
+	<starter-illustration class="ill" role="group" aria-label="How tall is the stack?">
+		<Scene faces={picture(start)} label={words(start)} />
+		<p class="ill-result" role="status">{words(start)}</p>
+		<Controls play label="Blocks" min={1} max={most} value={start} text={String(start)} />
+	</starter-illustration>
+</Frame>
+
+<script>
+	import { illustration, playback, say } from '../player';
+	import { redraw } from '../scene';
+	import { most, picture, start, words } from './starter';
+
+	illustration('starter-illustration', (root, signal) => {
+		const svg = root.querySelector<SVGElement>('.ill-scene')!;
+		const slider = root.querySelector('input')!;
+		let time = 0;
+
+		function draw(count: number) {
+			redraw(svg, picture(count));
+			svg.setAttribute('aria-label', words(count));
+			slider.value = String(count);
+			slider.setAttribute('aria-valuetext', String(count));
+			root.querySelector('output')!.textContent = String(count);
+			say(root, words(count));
+		}
+		const player = playback(root, signal, {
+			restart() { time = 0; },
+			advance(dt) {
+				time = Math.min(most - 1, time + dt * 1.5);
+				draw(1 + Math.floor(time));
+				return time < most - 1;
+			},
+		});
+		slider.addEventListener('input', () => {
+			time = slider.valueAsNumber - 1;
+			player.hold(time === most - 1);
+			draw(slider.valueAsNumber);
+		}, { signal });
+		root.querySelector('[data-reset]')!.addEventListener('click', () => { player.stop(); draw(start); }, { signal });
+	});
+</script>

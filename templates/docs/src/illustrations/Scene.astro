@@ -1,0 +1,17 @@
+---
+/**
+ * agent-kit: managed file. `kit docs upgrade` replaces it with the kit's newest version;
+ * delete this line to keep your own version instead.
+ *
+ * A 3D picture made of the faces of scene.ts. `label` says what the picture shows, in one
+ * sentence. Text or arrows on top of it: put them in the slot, placed with scene().at().
+ */
+import type { Face } from './scene';
+interface Props { faces: Face[]; label: string; viewBox?: string }
+const { faces, label, viewBox = '0 0 200 126' } = Astro.props;
+---
+
+<svg class="ill-scene" viewBox={viewBox} role="img" aria-label={label}>
+	<g data-faces stroke-width="0.36" stroke-linejoin="round">{faces.map((face) => <path {...face}></path>)}</g>
+	<slot />
+</svg>

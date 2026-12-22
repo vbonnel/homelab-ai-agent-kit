@@ -261,6 +261,7 @@ or maths in labels show as plain text.
 | `kit docs url` | shows the docs website address |
 | `kit docs update ["msg"]` | rebuilds docs website after manual edits and saves |
 | `kit docs upgrade` | adds the kit's docs features (diagrams drawn by pele, diagram and picture zoom, SVG and code copy, version pill, copy-page menu, Export button, Edit button, picture checks...) to an existing docs website |
+| `kit docs illustrations` | adds the shared parts of the interactive illustrations to a docs website; `new <Name>` starts one, `check <address>...` runs the browser checklist, `guide` says where the design system is |
 | `kit docs edit on` / `off` / `status` | lets anyone who can open the docs website change its pages' text in the browser (off by default) |
 | `kit update` | updates the kit from GitHub (preserves config and secrets) |
 
@@ -278,12 +279,23 @@ claude/settings.json        permissions, context size and skill list for Claude 
 claude/skills/feature/      the /feature command
 claude/skills/consult/      the /consult command for specialist delegation
 claude/skills/init-project/ the /init-project command + project templates (AGENTS.md, REVIEW.md, test.sh...)
+claude/skills/illustration/ how to build an interactive illustration (loaded only when a task needs one)
 claude/agents/              read-only reviewer agents for /feature's team check (product, architect, QA)
 codex/AGENTS.md             global rules for Codex (linked into ~/.codex/AGENTS.md)
 templates/docs/             the standard docs website (Starlight, diagrams drawn by pele, diagram and picture zoom, SVG and code copy, version pill, page actions, Export button, Edit button, picture checks)
 lib/                        helpers (consult.mjs, docs web server and its page saving, docs upgrade, settings merge,
-                            review-page.mjs for kit review, shots.mjs for kit shots)
+                            review-page.mjs for kit review, shots.mjs for kit shots,
+                            illustration-check.mjs for kit docs illustrations check)
 ```
+
+## Interactive illustrations
+
+A docs page can hold a small 2D or 3D picture that moves: plain SVG drawn when the site is built, a few
+KB of script, no added package. The rules, colours and code are in one page, the **illustration design
+system**: `templates/docs/src/content/docs/illustrations.mdx`. A site gets the shared parts only when it
+asks (`kit docs illustrations`), then `kit docs upgrade` keeps them up to date. The illustrations
+themselves belong to each site (`src/components/illustrations/`). Claude loads the `illustration` skill
+when a task needs one; any other AI can be given that page.
 
 ## Fewer tokens per change
 

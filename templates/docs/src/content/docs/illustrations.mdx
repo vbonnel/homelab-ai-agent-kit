@@ -1,0 +1,375 @@
+---
+title: Illustration design system
+description: How to build a small interactive 2D or 3D illustration for a docs page, on any subject - when it is worth it, exact colours and sizes, ready-made parts, and the checklist before publishing.
+tableOfContents:
+  minHeadingLevel: 2
+  maxHeadingLevel: 3
+---
+{/* agent-kit: managed file. `kit docs upgrade` replaces it with the kit's newest version; delete this line to keep your own version instead. */}
+import { Code } from '@astrojs/starlight/components';
+import Starter from '../../illustrations/examples/Starter.astro';
+import Tank from '../../illustrations/examples/Tank.astro';
+import Lever from '../../illustrations/examples/Lever.astro';
+import Paints from '../../illustrations/examples/Paints.astro';
+import Surfaces from '../../illustrations/examples/Surfaces.astro';
+import starterCode from '../../illustrations/examples/Starter.astro?raw';
+import starterFacts from '../../illustrations/examples/starter.ts?raw';
+import tankCode from '../../illustrations/examples/Tank.astro?raw';
+import tankFacts from '../../illustrations/examples/tank.ts?raw';
+import leverCode from '../../illustrations/examples/Lever.astro?raw';
+import leverFacts from '../../illustrations/examples/lever.ts?raw';
+
+**Version 1.0** (2026-12-21). For people and for AI models: read this page before you build an
+illustration, on any subject. Every rule is written here as text; the live examples only show it.
+
+Three words used everywhere: the **frame** is the title bar and its Full screen button, the
+**picture** is the drawing, the **controls** are the buttons and the slider under it.
+
+## 1. Is it worth making?
+
+Make one when the reader must **see something change** to understand it, and can cause that change:
+
+- a cause and its effect (more people, more water; a longer lever, less force);
+- a movement or an order of steps that words describe badly;
+- a shape or a depth that a flat photo hides;
+- two or three cases to compare in the same picture.
+
+Make something else when:
+
+| The reader needs | Use |
+|---|---|
+| To follow steps now, perhaps under stress | A numbered list. Never put a step only in an illustration |
+| To see how parts are connected, or who does what | A mermaid diagram |
+| To compare exact numbers | A table or a chart |
+| To recognise a real object | A photo |
+| The same picture, whatever they do | A plain picture |
+
+### Principles
+
+1. **One question per illustration.** Its title asks it or names it. A second question is a second illustration, or nothing.
+2. **The page works without it.** Every fact in the picture is also in the page's text.
+3. **True before pretty.** Numbers come from the page's sources. What is simplified or not to scale is said in the page.
+4. **Still until asked.** Nothing moves before the reader presses a button.
+5. **Same look every time.** Use the parts, colours and words below. New subject, same style.
+6. **Small.** No added package, a few KB of script, nothing loaded on pages without an illustration.
+
+## 2. Choose how to draw it
+
+Take the first line that is enough.
+
+| Kind | When | How |
+|---|---|---|
+| **Flat (2D)** | A section, a front view, a flow, a comparison | Hand-written SVG with the materials and callouts below |
+| **Fixed 3D** | Volume, stacking, position in space. The view never turns | `scene.ts`: boxes, cylinders and cones as SVG |
+| **3D that turns** | Only when turning it is the lesson | WebGL. Not in this kit: ask the owner first, and keep a still SVG for everyone else |
+
+Never use a picture made by a 3D library when a fixed view says the same: it weighs 100 times more,
+and it is empty without JavaScript, on paper and in search.
+
+## 3. Colours
+
+### Page colours: use the site's own
+
+Text, buttons, lines and backgrounds use the site's variables, so they follow the light / dark switch and
+the site's accent colour. Never write a colour code for them. The values are the defaults of the docs theme.
+
+| Use | Variable | Dark | Light |
+|---|---|---|---|
+| Background of the picture | `--sl-color-bg` | `#17181c` | `#ffffff` |
+| Main text, titles | `--sl-color-white` | `#ffffff` | `#17181c` |
+| Second text, notes | `--sl-color-text` | `#c1c3c8` | `#353841` |
+| Play button, chosen button's edge, focus ring | `--sl-color-text-accent` | `#b3c7ff` | `#3d50f5` |
+| Text on the Play button | `--sl-color-black` | `#17181c` | `#ffffff` |
+| Chosen button: background | `--sl-color-accent-low` | `#17264f` | `#cfd4fc` |
+| Chosen button: text | `--sl-color-accent-high` | `#b3c7ff` | `#0f1c8a` |
+| Button edge | `--sl-color-gray-5` | `#353841` | `#c1c3c8` |
+| Result line background | `--sl-color-bg-nav` | `#23262f` | `#f6f7f9` |
+| Frame edge | `--diagram-frame` | `#37373a` | `#dddee1` |
+| Something being measured | `--pele-accent` | `#669df1` | `#1868db` |
+| Danger, contact, failure | `--pele-critical` | `#f87168` | `#c9372c` |
+
+### Paints: colours of objects
+
+An object keeps its colours in both themes, like a photo. A **paint** has three tones, for light that comes
+from the upper left: **1** the top, **2** the front, **3** the right side.
+
+<Paints />
+
+| Paint | 1 top | 2 front | 3 side | Use it for |
+|---|---|---|---|---|
+| `blue` | `#63bdff` | `#2775bd` | `#17508c` | **The subject**: the thing the page talks about |
+| `amber` | `#ffbd63` | `#da711c` | `#ad4610` | The second thing, or something temporary |
+| `green` | `#7edba9` | `#22a06b` | `#146c48` | Safe, allowed, living |
+| `red` | `#ff9c8f` | `#e2483d` | `#a32d24` | Danger only. Never as decoration |
+| `steel` | `#f0f5fb` | `#a8bacd` | `#657d99` | Metal, machines, neutral objects |
+| `wood` | `#f2cd91` | `#d79657` | `#9b5f33` | Wood, cardboard, earth |
+| `brass` | `#ffcd71` | `#ef993d` | `#ae591f` | Hot or brass parts, light |
+| `water` | `#aee2ff` | `#42b2d7` | `#227d9b` | Water and other liquids |
+| `base` | `#344b61` | `#263547` | `#16283b` | The ground or the table, with the grid `#597289` |
+
+- At most **four paints** in a picture, the ground not counted.
+- Colour never says it alone: add a word, a shape or a position.
+- Two paints that must be told apart: `blue` and `amber` first (also clear to colour-blind readers). Not `red` against `green`.
+- In code: `var(--ill-blue-1)` in SVG, `paints.blue` in `scene.ts`. A new colour is a change to this page, not to a site.
+
+### Single colours for flat drawings
+
+| Use | Variable | Value |
+|---|---|---|
+| Outline around a filled object | `--ill-outline` | `#405771` (too dark for a line alone on the dark page) |
+| Line on the page's background: from a label to its part, the ground | `--ill-leader` | `#768da6` |
+| Dot on the part | `--ill-dot` | `#1b405f`, with a white edge |
+| Wood grain | `--ill-wood-grain` | `#d5a367` |
+| Edge of wood | `--ill-wood-edge` | `#ab7548` |
+| Burnt or removed material | `--ill-char` | `#63331f` |
+| Dashed guide line (a cut, a level, an axis) | `--ill-guide` | `#5289bf`, dashes `6 5` |
+| Grid on the ground | `--ill-grid` | `#597289` |
+
+### Materials (surfaces in flat drawings)
+
+`<Materials>` gives `wood`, `layers` (a cut through plywood, soil, a wall), `metal` (a round bar), `water` and `heat`.
+
+<Surfaces />
+
+Use one of them, or a flat colour. No texture from a photo, no shadow, no blur, no glow.
+
+## 4. Sizes
+
+| What | Value |
+|---|---|
+| Space inside the frame | 16 px (`1rem`) |
+| Space between the parts | 13.6 px (`.85rem`); between buttons 8 px (`.5rem`) |
+| Corners | frame and buttons 12 px (`.75rem`); result line 8 px (`.5rem`) |
+| Picture height | 336 px at most (`21rem`); 204 px (`12.75rem`) for each of a pair on a phone |
+| Button height | 34 px with a mouse, **44 px** on a touch screen; the slider too |
+| Drawing size, 3D | `viewBox="0 0 200 126"` |
+| Drawing size, 2D | 360 units wide, 100 to 230 high: crop the empty space. One of a pair: `0 0 260 184` |
+| Line weights | `1.5` outlines and leaders, `2.5` what matters, `4` arrows and the ground, `0.36` edges in 3D. Nothing else |
+
+### Text
+
+- The site's own font. **Never under 12 px on the screen**, phone included.
+- Buttons, result, key: 14 px (`--sl-text-sm`). Names 650 weight, the rest normal.
+- Text in a drawing 360 wide: 10.5 units on a computer (about 16 px), 14 units on a phone (about 12.7 px). The style sheet does it for every `<text>`: leave room for the larger one.
+- Few words: a label has 1 to 3, a note 5 at most. No sentence inside a drawing: it goes in the result line.
+- Numbers with their unit and a space: `12 L`, `1.5 m`. French pages: `1,5 m`.
+
+## 5. Camera and light
+
+- **One fixed view for 3D**: turned 330°, looking down 30°, no perspective (parallel lines stay parallel). The reader sees the front, the right side and the top.
+- Light comes from the upper left. That is what the three tones of a paint are: don't add shading.
+- The camera never moves, not even in an animation. The object does.
+- The object stands on the **ground**: a dark plate with a grid. Say what a grid square is worth when size matters.
+- Everything stays inside the drawing at every setting. Test the largest one.
+- 2D: a straight front view or a straight cut. The cut is the only place for a 2D picture beside a 3D one, and both show the same moment.
+
+## 6. Parts of an illustration, in order
+
+| Order | Part | Rule |
+|---|---|---|
+| 1 | **Title** (`<Frame>`) | 3 to 8 words, a question when possible. No number, no "Interactive:" |
+| 2 | **Choices** (`<Choices>`) | 2 to 5, one at a time. The first is chosen at the start |
+| 3 | **Picture** (`<Scene>` or an SVG) | One, or a pair (`.ill-pair`) with a caption under each |
+| 4 | **Key** (`<Key>`) | Only when labels in the picture are not enough |
+| 5 | **Result** (`.ill-result`) | One line, always there: what the picture shows now, in words and numbers |
+| 6 | **Controls** (`<Controls>`) | Play, Reset, then one slider. None when choices are enough |
+
+### Controls
+
+- **One slider** at most, for the one thing the reader changes. A second setting is a row of choices.
+- The slider shows its value in words beside it (`12 L`), and says it to screen readers.
+- **Play** only when there is a movement over time. Its word changes: Simulate, Pause, Resume (*Simuler, Pause, Reprendre*). Don't write other words.
+- **Reset** with every slider or Play, right after Play. It brings back the first picture and stops the movement. Choices alone need no Reset, and no `<Controls>`.
+- Moving the slider or picking a choice stops the movement there.
+- Clicking the picture opens it full screen on a computer. Don't put another action on it.
+
+### Labels
+
+- In 2D, `<Callout>`: a dot on the part, a level line, the name beside it. All on the same side when they fit.
+- At most five labels. More: the picture answers more than one question.
+- In 3D, prefer the key and the result line. A label in the scene is placed with `at()`.
+
+## 7. Movement
+
+- Never starts by itself. No loop: it ends on the last picture, and Play starts it again.
+- 3 to 12 seconds from start to end. Steady speed: no bounce, no easing.
+- Stops when it leaves the screen or the tab is hidden, and goes on from the same place.
+- Uses elapsed time, never a count of frames.
+- The result line changes at steps that mean something, never on every frame.
+- `player.ts` does all of this. Because nothing moves before Play, readers who ask for less motion get a still page.
+
+## 8. Loading, no JavaScript, paper
+
+- The first picture is drawn **when the site is built**. No loading wheel, no empty box, no jump.
+- Choose a first picture that already teaches: half way, not empty.
+- Without JavaScript the picture, the key and the result show; the controls stay hidden.
+- On paper: the same. Search engines and AI models read the title, the result and the picture's description.
+
+## 9. Ready-made parts
+
+They are in `src/illustrations/` once the site has them; in the agent kit, under `templates/docs/`, with the
+code of the three examples in `examples/`. An illustration has two files:
+`<Name>.astro` (what is on the page) and `<name>.ts` (facts and drawing, tested on its own).
+
+```bash
+kit docs illustrations                 # once per site: adds the shared parts
+kit docs illustrations new WaterFilter # src/components/illustrations/WaterFilter.astro + water-filter.ts
+kit docs illustrations check http://127.0.0.1:20150/water/   # the checklist a browser can do
+```
+
+In a page (`.mdx`):
+
+```mdx
+import WaterFilter from '../../../components/illustrations/WaterFilter.astro';
+
+<WaterFilter />
+```
+
+| File | Gives |
+|---|---|
+| `Frame.astro` | `<Frame title="...">`: title, Full screen. Put one element with `class="ill"`, `role="group"` and an `aria-label` inside |
+| `Choices.astro` | `<Choices label="Tap" options={[{ value: '5', label: 'Half open' }]} />` |
+| `Scene.astro` | `<Scene faces={picture(3)} label="What the picture shows." />` |
+| `Callout.astro` | `<Callout x={62} y={104} to={104} label="Load" note="40 kg" />`, inside an SVG; `side="left"` for the other side |
+| `Materials.astro` | `<Materials id={id} use={['wood', 'water']} />`, first in an SVG, then ``fill={`url(#${id}-wood)`}`` |
+| `Key.astro` | `<Key items={[{ paint: 'water', label: 'Water' }]} />` |
+| `Controls.astro` | `<Controls play label="Water" min={0} max={100} step={5} value={40} text="40 L" />`; leave out `play` or `label` for none |
+| `player.ts` | `illustration`, `playback`, `choices`, `say`, `show` |
+| `scene.ts` | `scene`, `paints`, `redraw` |
+| `tokens.css`, `illustration.css` | Colours, sizes, layout. Loaded by `<Frame>` |
+
+### The 3D scene
+
+```ts
+import { paints, scene } from '../../illustrations/scene.ts';
+
+export function picture(count: number) {
+  const { faces, ground, box, tube } = scene({ cy: 90, scale: 1.3 }); // cy: lower = more room on top
+  ground(80, 60);                          // width, length; its top is z = 0
+  box(-12, -10, 0, 24, 20, 10, paints.blue); // x, y, z, width, length, height, paint
+  tube(25, 0, 0, 6, 15, paints.steel);     // x, y, z, radius, height, paint, (upper radius)
+  return faces;
+}
+```
+
+- x goes right, y goes away from the reader, z goes up.
+- **Draw what is behind first**, then what is in front; from the bottom up. For a row of objects, sort by `depth(x, y)`, largest first.
+- Two objects must not go through each other: split one of them.
+- `redraw(svg, picture(4))` changes the picture without making it again.
+
+### Example 1: the starter
+
+The smallest complete one. `kit docs illustrations new` copies it.
+
+<Starter />
+
+<details>
+<summary>Code: Starter.astro and starter.ts</summary>
+
+<Code code={starterCode} lang="astro" title="Starter.astro" />
+<Code code={starterFacts} lang="ts" title="starter.ts" />
+
+</details>
+
+### Example 2: 3D, choices, a key, Play
+
+<Tank />
+
+<details>
+<summary>Code: Tank.astro and tank.ts</summary>
+
+<Code code={tankCode} lang="astro" title="Tank.astro" />
+<Code code={tankFacts} lang="ts" title="tank.ts" />
+
+</details>
+
+### Example 3: 2D, a material, callouts, a slider without Play
+
+<Lever />
+
+<details>
+<summary>Code: Lever.astro and lever.ts</summary>
+
+<Code code={leverCode} lang="astro" title="Lever.astro" />
+<Code code={leverFacts} lang="ts" title="lever.ts" />
+
+</details>
+
+## 10. Limits
+
+| Per illustration | At most |
+|---|---|
+| JavaScript | 12 KB before compression, shared parts included. 0 on pages without one |
+| HTML | 40 KB, 450 elements |
+| Height on a phone (390 px wide) | 900 px, about one screen |
+| Added packages, fonts, files from other sites | None |
+| Illustrations on a page | 3 |
+
+On a phone: a pair goes one under the other, no Full screen button, nothing wider than the screen.
+
+### Accessibility
+
+- The picture has `role="img"` and an `aria-label`: one sentence on what it shows **now**. It changes with the picture.
+- The result line has `role="status"`: screen readers read each change. Write it with `say()`.
+- Every control works with Tab, Space, Enter and the arrow keys, and shows the focus ring.
+- Text contrast 4.5 to 1, lines and shapes that matter 3 to 1. The site's colours do it; check any text on a paint.
+- Real `<button>`, `<input type="range">` and `<label>`. Never a clickable `<div>`.
+- The page's language decides the shared words. A site in two languages passes its own texts for both.
+
+## 11. Do and don't
+
+| Do | Don't |
+|---|---|
+| "How long does a tank take to fill?" | "Interactive 3D tank simulator" |
+| Start with the tank at 40 L | Start with an empty tank and "Press Play" |
+| One slider: water in the tank | Four sliders: tank, tap, pipe, pressure |
+| "40 L in the tank. Full in 12 min." | "Level: 40 %" |
+| `paints.blue` for the subject, `paints.amber` for the other | A new shade that "fits better" |
+| A red part because it burns | A red part because it looks nice |
+| Say "not to scale" in the page | Let the reader guess |
+| Put the calculation in `<name>.ts`, with a test | Put it in the button's click |
+| Move the object | Turn the camera |
+| Drop the illustration when a table is clearer | Keep it because it is done |
+
+## 12. Checklist before publishing
+
+`kit docs illustrations check <address>` does the lines marked *(auto)*.
+
+**The idea**
+- [ ] It answers one question, and the title says which.
+- [ ] A table, a diagram or a photo would not say it as well.
+- [ ] Every number is in the page and in its sources. What is simplified is said.
+
+**The picture**
+- [ ] The first picture teaches something before any click.
+- [ ] Only paints, line weights and materials from this page.
+- [ ] I looked at it on a computer and a phone, light and dark, at the smallest and the largest setting: nothing overlaps or is cut.
+- [ ] Text in the drawing is 12 px or more, inside the frame and never over other text, at every choice and both ends of the slider. *(auto)*
+
+**Using it**
+- [ ] Still before Play; Pause, Reset, arrow keys, Full screen and Escape work. *(auto)*
+- [ ] Buttons and slider are 44 px high on a touch screen. *(auto)*
+- [ ] The picture has a description, the slider a label, and there is one result line. *(auto)*
+- [ ] The result line is right at three settings, checked by hand or by a test.
+
+**The page**
+- [ ] The picture shows without JavaScript and on paper, without controls. *(auto)*
+- [ ] No error, no page wider than the screen, no id used twice. *(auto)*
+- [ ] Within the limits of section 10. *(auto, except the number of illustrations on the page)*
+- [ ] The facts in `<name>.ts` have a test, and the site's own tests pass.
+
+## 13. Changes to this page
+
+| Version | Date | What |
+|---|---|---|
+| 1.0 | 2026-12-21 | First version, from five illustrations already in use on a workshop's website. One set of paints, line weights, words and controls instead of one per illustration; new paints for other subjects (green, red, water); an automatic checklist |
+
+**Numbers**: 1.1 adds something, existing illustrations stay right. 2.0 changes a rule: the table says what to redo.
+
+### Propose a change
+
+1. Finish your illustration with what is here. If that is impossible, stop and ask the owner.
+2. Write down: what is missing, two illustrations that need it, and the rule or part you suggest, with exact values.
+3. The owner decides. The change is made **in the agent kit** (`templates/docs/src/illustrations/` and this page
+   together, with its tests and a new line above), never in a site.
+4. The kit's update brings it to every container. Each site takes it with `kit docs upgrade`, then checks its illustrations again.

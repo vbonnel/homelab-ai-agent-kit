@@ -29,6 +29,9 @@ is used as the primary coding and orchestrating agent in this container.
   copy, run `kit review` and give the owner the page address it prints with
   the "Try it" steps.
 
+- Interactive illustration in a docs page: first read the design system, the file
+  `kit docs illustrations guide` prints, and follow it.
+
 ## Delegating to specialist models (`consult`)
 - External API calls via `consult` (Anthropic, OpenAI, Google Gemini) are **off
   by default**. Never run `consult` unless the owner explicitly asks for a

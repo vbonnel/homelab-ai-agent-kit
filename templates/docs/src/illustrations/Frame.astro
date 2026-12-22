@@ -1,0 +1,103 @@
+---
+/**
+ * agent-kit: managed file. `kit docs upgrade` replaces it with the kit's newest version;
+ * delete this line to keep your own version instead.
+ *
+ * The frame of an interactive illustration: its title and the Full screen button (computers only:
+ * on a phone the picture already has the whole width). Put one element with class "ill" inside.
+ */
+import './tokens.css';
+import './illustration.css';
+import { wordsFor } from './words';
+interface Props { title: string; lang?: string }
+const { title, lang = Astro.locals.starlightRoute?.lang } = Astro.props;
+const words = wordsFor(lang);
+---
+
+<kit-illustration class="not-content">
+	<div class="ill-bar">
+		<strong>{title}</strong>
+		<button type="button" aria-haspopup="dialog" data-open={words.open} data-close={words.close} hidden>
+			<svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+				<path d="M2 8V2H8 M12 2H18V8 M18 12V18H12 M8 18H2V12"></path>
+			</svg>
+			<span>{words.open}</span>
+		</button>
+	</div>
+	<slot />
+</kit-illustration>
+
+<script>
+	// Only a slot moves into the dialog: the picture and its controls stay connected, with their state.
+	class KitIllustration extends HTMLElement {
+		private dispose?: () => void;
+		connectedCallback() {
+			const root = this.shadowRoot ?? this.attachShadow({ mode: 'open' });
+			const slot = document.createElement('slot');
+			const dialog = document.createElement('dialog');
+			const toggle = this.querySelector<HTMLButtonElement>('.ill-bar button')!;
+			const label = toggle.querySelector('span')!;
+			dialog.setAttribute('aria-label', this.querySelector('strong')!.textContent!);
+			dialog.style.cssText = `
+				position:fixed; inset:0; width:100%; height:100%; max-width:none; max-height:none;
+				margin:0; padding:0; border:none; background:var(--sl-color-bg); color:inherit;
+				overflow:auto; overscroll-behavior:contain; font:inherit;
+			`;
+			root.replaceChildren(slot, dialog);
+			const life = new AbortController();
+			const { signal } = life;
+			const restore = () => {
+				root.prepend(slot);
+				this.removeAttribute('data-expanded');
+				this.style.removeProperty('height');
+				label.textContent = toggle.dataset.open!;
+				if (this.isConnected) toggle.focus({ preventScroll: true });
+			};
+			const open = () => {
+				if (dialog.open || getComputedStyle(toggle).display === 'none') return;
+				this.style.height = this.getBoundingClientRect().height + 'px'; // the page keeps its place
+				this.setAttribute('data-expanded', '');
+				label.textContent = toggle.dataset.close!;
+				dialog.append(slot);
+				dialog.showModal();
+				dialog.scrollTop = 0;
+				toggle.focus({ preventScroll: true });
+			};
+			toggle.addEventListener('click', () => (dialog.open ? dialog.close() : open()), { signal });
+			dialog.addEventListener('close', restore, { signal });
+			this.addEventListener('click', (event) => {
+				if (event.target instanceof Element && event.target.closest('.ill-scene')) open();
+			}, { signal });
+			toggle.hidden = false;
+			this.dispose = () => {
+				life.abort();
+				if (dialog.open) dialog.close();
+				restore();
+			};
+		}
+		disconnectedCallback() { this.dispose?.(); }
+	}
+	if (!customElements.get('kit-illustration')) customElements.define('kit-illustration', KitIllustration);
+</script>
+
+<style is:global>
+	kit-illustration { display: block; margin-block: 1.5rem; }
+	kit-illustration .ill-bar {
+		display: flex; align-items: center; justify-content: space-between; gap: .5rem;
+		padding-block: .4rem; color: var(--sl-color-white); font-size: var(--sl-text-sm);
+	}
+	kit-illustration .ill-bar button { flex: none; }
+	kit-illustration .ill-bar button[hidden] { display: none; }
+	@media (max-width: 49.999rem), (pointer: coarse) and (max-height: 32rem) {
+		kit-illustration:not([data-expanded]) .ill-bar button { display: none; }
+	}
+	@media (min-width: 50rem) and (pointer: fine) {
+		kit-illustration:not([data-expanded]) .ill-scene { cursor: zoom-in; }
+	}
+	html:has(kit-illustration[data-expanded]) { overflow: hidden; }
+	kit-illustration[data-expanded] > .ill-bar {
+		position: sticky; top: 0; z-index: 2; padding: .5rem 1rem;
+		border-bottom: 1px solid var(--sl-color-hairline); background: var(--sl-color-bg-nav);
+	}
+	@media print { kit-illustration .ill-bar button { display: none; } }
+</style>

@@ -1,0 +1,48 @@
+---
+/**
+ * agent-kit: managed file. `kit docs upgrade` replaces it with the kit's newest version;
+ * delete this line to keep your own version instead.
+ *
+ * Surfaces for flat drawings. Put it first in the <svg>, with an id made for this one
+ * (`const id = 'x-' + crypto.randomUUID()`), then: fill={`url(#${id}-wood)`}.
+ *   wood    a board seen from above or the front    layers  a cut through layers (plywood, soil...)
+ *   metal   a round steel bar, standing             water   water seen from the side
+ *   heat    cold at the top, hot at the bottom
+ */
+interface Props { id: string; use: ('wood' | 'layers' | 'metal' | 'water' | 'heat')[] }
+const { id, use } = Astro.props;
+---
+
+<defs>
+	{use.includes('wood') && (
+		<pattern id={`${id}-wood`} width="240" height="47" patternUnits="userSpaceOnUse">
+			<rect width="240" height="47" fill="var(--ill-wood-1)"></rect>
+			<path d="M0 6Q30 3 74 9T158 8T240 6M0 22Q50 29 87 19T166 26T240 22M0 42Q30 36 80 41T165 44T240 42M70 33Q91 21 128 33Q99 40 70 33Z" fill="none" stroke="var(--ill-wood-grain)"></path>
+		</pattern>
+	)}
+	{use.includes('layers') && (
+		<pattern id={`${id}-layers`} width="62" height="40" patternUnits="userSpaceOnUse">
+			<rect width="62" height="40" fill="var(--ill-wood-1)"></rect>
+			<path d="M0 7Q28 2 62 7M0 14Q38 19 62 14" fill="none" stroke="var(--ill-wood-grain)"></path>
+			<rect y="20" width="62" height="20" fill="var(--ill-wood-2)"></rect>
+			<path d="M0 20H62M0 40H62M2 34l5-8m5 8l5-8m5 8l5-8m5 8l5-8m5 8l5-8m5 8l5-8" stroke="var(--ill-wood-edge)" fill="none"></path>
+		</pattern>
+	)}
+	{use.includes('metal') && (
+		<linearGradient id={`${id}-metal`}>
+			<stop stop-color="#41536a"></stop><stop offset=".23" stop-color="#a0b2c4"></stop>
+			<stop offset=".42" stop-color="#f2f7fb"></stop><stop offset=".78" stop-color="#788ba1"></stop>
+			<stop offset="1" stop-color="#364b60"></stop>
+		</linearGradient>
+	)}
+	{use.includes('water') && (
+		<linearGradient id={`${id}-water`} x2="0" y2="1">
+			<stop stop-color="var(--ill-water-1)"></stop><stop offset="1" stop-color="var(--ill-water-2)"></stop>
+		</linearGradient>
+	)}
+	{use.includes('heat') && (
+		<linearGradient id={`${id}-heat`} x2="0" y2="1">
+			<stop stop-color="#259ce7"></stop><stop offset=".65" stop-color="#fff1a4"></stop><stop offset="1" stop-color="#ef681b"></stop>
+		</linearGradient>
+	)}
+</defs>

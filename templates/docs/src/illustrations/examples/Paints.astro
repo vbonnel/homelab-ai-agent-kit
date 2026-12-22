@@ -1,0 +1,35 @@
+---
+/**
+ * agent-kit: managed file. `kit docs upgrade` replaces it with the kit's newest version;
+ * delete this line to keep your own version instead.
+ *
+ * The nine paints, each on a box and a cylinder (a still picture for the design system page).
+ */
+import '../tokens.css';
+import '../illustration.css';
+import { paints, scene, type Paint } from '../scene.ts';
+const sample = (paint: Paint) => {
+	const { faces, box, tube } = scene({ cx: 32, cy: 40 });
+	box(-20, -9, 0, 18, 18, 18, paint);
+	tube(13, 0, 0, 8, 18, paint);
+	return faces;
+};
+---
+
+<div class="not-content ill-paints">
+	{Object.entries(paints).map(([name, paint]) => (
+		<figure>
+			<svg viewBox="0 0 64 60" role="img" aria-label={`Paint ${name}`} stroke-width="0.36" stroke-linejoin="round">
+				{sample(paint).map((face) => <path {...face}></path>)}
+			</svg>
+			<figcaption>{name}</figcaption>
+		</figure>
+	))}
+</div>
+
+<style>
+	.ill-paints { display: grid; grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr)); gap: .5rem; margin-block: 1rem; }
+	figure { margin: 0; text-align: center; }
+	svg { display: block; width: 100%; max-width: 6rem; margin-inline: auto; }
+	figcaption { color: var(--sl-color-text); font-size: var(--sl-text-sm); }
+</style>

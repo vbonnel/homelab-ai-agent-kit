@@ -1,0 +1,37 @@
+/* agent-kit: managed file. `kit docs upgrade` replaces it with the kit's newest version;
+   delete this line to keep your own version instead.
+
+   Colours, sizes and line weights of the interactive illustrations. The rules and the same
+   values in words: src/content/docs/illustrations.mdx in the agent kit. Page colours (text,
+   buttons, background) are the site's own --sl-color-* and --pele-* variables, so they follow
+   the light / dark switch. Objects keep the same colours in both themes, like a photo.
+
+   A paint has three tones: 1 = top (most light), 2 = front, 3 = right side (shade). */
+:root {
+	/* Paints for solids */
+	--ill-blue-1: #63bdff; --ill-blue-2: #2775bd; --ill-blue-3: #17508c;
+	--ill-amber-1: #ffbd63; --ill-amber-2: #da711c; --ill-amber-3: #ad4610;
+	--ill-green-1: #7edba9; --ill-green-2: #22a06b; --ill-green-3: #146c48;
+	--ill-red-1: #ff9c8f; --ill-red-2: #e2483d; --ill-red-3: #a32d24;
+	--ill-steel-1: #f0f5fb; --ill-steel-2: #a8bacd; --ill-steel-3: #657d99;
+	--ill-wood-1: #f2cd91; --ill-wood-2: #d79657; --ill-wood-3: #9b5f33;
+	--ill-brass-1: #ffcd71; --ill-brass-2: #ef993d; --ill-brass-3: #ae591f;
+	--ill-water-1: #aee2ff; --ill-water-2: #42b2d7; --ill-water-3: #227d9b;
+	--ill-base-1: #344b61; --ill-base-2: #263547; --ill-base-3: #16283b;
+	--ill-grid: #597289;
+
+	/* Flat drawings */
+	--ill-outline: #405771;
+	--ill-leader: #768da6;
+	--ill-dot: #1b405f;
+	--ill-wood-grain: #d5a367;
+	--ill-wood-edge: #ab7548;
+	--ill-char: #63331f;
+	--ill-guide: #5289bf;
+
+	/* Line weights, in drawing units */
+	--ill-line-hair: 0.36;
+	--ill-line-thin: 1.5;
+	--ill-line-mid: 2.5;
+	--ill-line-bold: 4;
+}

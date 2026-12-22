@@ -1,0 +1,16 @@
+---
+/**
+ * agent-kit: managed file. `kit docs upgrade` replaces it with the kit's newest version;
+ * delete this line to keep your own version instead.
+ *
+ * What each colour stands for. `paint`: a paint name of tokens.css (blue, amber, water...).
+ */
+interface Props { items: { paint: string; label: string }[] }
+const { items } = Astro.props;
+---
+
+<div class="ill-key">
+	{items.map(({ paint, label }) => (
+		<span data-key={paint}><i style={`--swatch: color-mix(in srgb, var(--ill-${paint}-1), var(--ill-${paint}-2))`}></i>{label}</span>
+	))}
+</div>
