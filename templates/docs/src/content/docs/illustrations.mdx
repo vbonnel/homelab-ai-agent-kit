@@ -19,7 +19,7 @@ import tankFacts from '../../illustrations/examples/tank.ts?raw';
 import leverCode from '../../illustrations/examples/Lever.astro?raw';
 import leverFacts from '../../illustrations/examples/lever.ts?raw';
 
-**Version 1.0** (2026-12-21). For people and for AI models: read this page before you build an
+**Version 1.2** (2026-12-22). For people and for AI models: read this page before you build an
 illustration, on any subject. Every rule is written here as text; the live examples only show it.
 
 Three words used everywhere: the **frame** is the title bar and its Full screen button, the
@@ -153,6 +153,14 @@ Use one of them, or a flat colour. No texture from a photo, no shadow, no blur, 
 - Text in a drawing 360 wide: 10.5 units on a computer (about 16 px), 14 units on a phone (about 12.7 px). The style sheet does it for every `<text>`: leave room for the larger one.
 - Few words: a label has 1 to 3, a note 5 at most. No sentence inside a drawing: it goes in the result line.
 - Numbers with their unit and a space: `12 L`, `1.5 m`. French pages: `1,5 m`.
+
+### Full screen
+
+- **Everything fits in the window. No scrolling**, at every choice and every slider value.
+- The picture takes all the height that the text and the controls leave. In a low window it gets smaller first, down to a quarter of the window; only then does everything shrink together, to half its size at most.
+- `<Frame>` does this by itself, and again when the window changes or a text gets longer. Your part: size the picture with the class `ill-scene`, or with `max-height: var(--ill-scene-height, 21rem)`. Never write a fixed height or a share of the screen (`60vh`).
+- What stays around the picture must be short: about 300 px for choices, key, result and controls together. More than that makes the picture small on a laptop.
+- Phones have no Full screen button: the picture already has the whole width.
 
 ## 5. Camera and light
 
@@ -348,6 +356,7 @@ On a phone: a pair goes one under the other, no Full screen button, nothing wide
 
 **Using it**
 - [ ] Still before Play; Pause, Reset, arrow keys, Full screen and Escape work. *(auto)*
+- [ ] In full screen everything fits without scrolling, in a large and in a small window, at every choice and both ends of the slider. *(auto)*
 - [ ] Buttons and slider are 44 px high on a touch screen. *(auto)*
 - [ ] The picture has a description, the slider a label, and there is one result line. *(auto)*
 - [ ] The result line is right at three settings, checked by hand or by a test.
@@ -362,6 +371,7 @@ On a phone: a pair goes one under the other, no Full screen button, nothing wide
 
 | Version | Date | What |
 |---|---|---|
+| 1.2 | 2026-12-22 | Full screen always fits the window, without scrolling: `<Frame>` does it, the checker tests it |
 | 1.0 | 2026-12-21 | First version, from five illustrations already in use on a workshop's website. One set of paints, line weights, words and controls instead of one per illustration; new paints for other subjects (green, red, water); an automatic checklist |
 
 **Numbers**: 1.1 adds something, existing illustrations stay right. 2.0 changes a rule: the table says what to redo.

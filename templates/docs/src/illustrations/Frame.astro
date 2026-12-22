@@ -46,7 +46,37 @@ const words = wordsFor(lang);
 			root.replaceChildren(slot, dialog);
 			const life = new AbortController();
 			const { signal } = life;
+			// Full screen never scrolls: the picture takes the height that the text and the controls leave.
+			// Only when a small picture is still too much, everything gets a little smaller.
+			const content = this.lastElementChild as HTMLElement;
+			const tooTall = () => dialog.scrollHeight > dialog.clientHeight;
+			const largest = (low: number, high: number, set: (value: number) => void) => {
+				for (let i = 0; i < 10; i++) {
+					const middle = (low + high) / 2;
+					set(middle);
+					if (tooTall()) high = middle;
+					else low = middle;
+				}
+				set(low);
+			};
+			const fit = () => {
+				if (!dialog.open) return;
+				const height = (value: number) => content.style.setProperty('--ill-scene-height', value + 'px');
+				const full = dialog.clientHeight;
+				content.style.removeProperty('zoom');
+				height(full);
+				if (!tooTall()) return;
+				height(full / 4);
+				if (tooTall()) largest(.5, 1, (value) => content.style.setProperty('zoom', String(value)));
+				else largest(full / 4, full, height);
+			};
+			// A longer text or an opened detail: fit again, but never grow while it is being used
+			const watch = new ResizeObserver(() => { if (dialog.open && tooTall()) fit(); });
+			window.addEventListener('resize', fit, { signal });
 			const restore = () => {
+				watch.disconnect();
+				content.style.removeProperty('--ill-scene-height');
+				content.style.removeProperty('zoom');
 				root.prepend(slot);
 				this.removeAttribute('data-expanded');
 				this.style.removeProperty('height');
@@ -60,6 +90,8 @@ const words = wordsFor(lang);
 				label.textContent = toggle.dataset.close!;
 				dialog.append(slot);
 				dialog.showModal();
+				fit();
+				watch.observe(content);
 				dialog.scrollTop = 0;
 				toggle.focus({ preventScroll: true });
 			};
@@ -98,6 +130,10 @@ const words = wordsFor(lang);
 	kit-illustration[data-expanded] > .ill-bar {
 		position: sticky; top: 0; z-index: 2; padding: .5rem 1rem;
 		border-bottom: 1px solid var(--sl-color-hairline); background: var(--sl-color-bg-nav);
+	}
+	/* A low window: less space around, more for the picture */
+	@media (max-height: 56rem) {
+		html kit-illustration[data-expanded] > .ill { padding-block:1rem; gap:.75rem; }
 	}
 	@media print { kit-illustration .ill-bar button { display: none; } }
 </style>

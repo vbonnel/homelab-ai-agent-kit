@@ -52,3 +52,7 @@ In a browser, outside the test suite: `kit docs illustrations check` on the page
 - [x] The checker passes on the page: computer and phone, light and dark, no script, paper (3 examples, 2.8 KB of script each)
 - [x] Illustrations made in another project from the kit and the page pass it too (3, on an emergency guide)
 - [x] `scripts/test.sh` passes (135 tests)
+
+## Later
+- 2026-12-22, owner: in full screen the illustration must never scroll. `Frame.astro` fits the picture to the
+  window; the checker opens every illustration in full screen at 1440 x 900 and 1024 x 640.
