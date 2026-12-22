@@ -1,0 +1,32 @@
+---
+/**
+ * agent-kit: managed file. `kit docs upgrade` replaces it with the kit's newest version;
+ * delete this line to keep your own version instead.
+ *
+ * The five surfaces of Materials.astro (still pictures for the design system page).
+ */
+import '../tokens.css';
+import '../illustration.css';
+import Materials from '../Materials.astro';
+const names = ['wood', 'layers', 'metal', 'water', 'heat'] as const;
+const id = 'surfaces-' + crypto.randomUUID();
+---
+
+<div class="not-content ill-surfaces">
+	{names.map((name) => (
+		<figure>
+			<svg viewBox="0 0 90 60" role="img" aria-label={`Surface ${name}`}>
+				<Materials id={`${id}-${name}`} use={[name]} />
+				<rect x="1" y="1" width="88" height="58" rx="3" fill={`url(#${id}-${name}-${name})`} stroke="var(--ill-outline)" stroke-width="1.5"></rect>
+			</svg>
+			<figcaption>{name}</figcaption>
+		</figure>
+	))}
+</div>
+
+<style>
+	.ill-surfaces { display: grid; grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr)); gap: .5rem; margin-block: 1rem; }
+	figure { margin: 0; text-align: center; }
+	svg { display: block; width: 100%; max-width: 7rem; margin-inline: auto; }
+	figcaption { color: var(--sl-color-text); font-size: var(--sl-text-sm); }
+</style>

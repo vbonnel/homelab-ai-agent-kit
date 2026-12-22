@@ -1,0 +1,64 @@
+---
+/**
+ * agent-kit: managed file. `kit docs upgrade` replaces it with the kit's newest version;
+ * delete this line to keep your own version instead.
+ *
+ * Example in 3D: choices, a slider, playback, a label placed in the scene, a key.
+ */
+import Frame from '../Frame.astro';
+import Scene from '../Scene.astro';
+import Choices from '../Choices.astro';
+import Controls from '../Controls.astro';
+import Key from '../Key.astro';
+import { capacity, picture, start, words } from './tank';
+---
+
+<Frame title="How long does a tank take to fill?">
+	<tank-illustration class="ill" role="group" aria-label="How long does a tank take to fill?">
+		<Choices label="Tap" options={[{ value: '5', label: 'Half open (5 L/min)' }, { value: '10', label: 'Open (10 L/min)' }]} />
+		<Scene faces={picture(start)} label={words(start, 5)} />
+		<Key items={[{ paint: 'water', label: 'Water' }, { paint: 'steel', label: 'Tap' }]} />
+		<p class="ill-result" role="status">{words(start, 5)}</p>
+		<Controls play label="Water in the tank" max={capacity} step={5} value={start} text={start + ' L'} />
+	</tank-illustration>
+</Frame>
+
+<script>
+	import { choices, illustration, playback, say } from '../player';
+	import { redraw } from '../scene';
+	import { capacity, picture, start, words } from './tank';
+
+	illustration('tank-illustration', (root, signal) => {
+		const svg = root.querySelector<SVGElement>('.ill-scene')!;
+		const slider = root.querySelector('input')!;
+		const output = root.querySelector('output')!;
+		let litres = start, flow = 5, moving = false;
+
+		function draw() {
+			const shown = Math.floor(litres / 5) * 5; // words change every 5 litres, not every frame
+			redraw(svg, picture(litres, moving));
+			slider.value = String(shown);
+			output.textContent = shown + ' L';
+			slider.setAttribute('aria-valuetext', shown + ' litres');
+			svg.setAttribute('aria-label', words(shown, flow));
+			if (!moving || shown % 25 === 0) say(root, words(shown, flow));
+		}
+		const player = playback(root, signal, {
+			restart() { litres = 0; },
+			advance(dt) {
+				litres = Math.min(capacity, litres + dt * flow * 2); // 1 second shows 2 minutes
+				moving = litres < capacity;
+				draw();
+				return moving;
+			},
+		});
+		const settle = () => { moving = false; draw(); };
+		choices(root, signal, (value) => { flow = Number(value); settle(); });
+		slider.addEventListener('input', () => {
+			litres = slider.valueAsNumber;
+			player.hold(litres === capacity);
+			settle();
+		}, { signal });
+		root.querySelector('[data-reset]')!.addEventListener('click', () => { player.stop(); litres = start; settle(); }, { signal });
+	});
+</script>

@@ -579,6 +579,24 @@ cmd_docs_upgrade() {
 # Changing page text in the browser (the Edit button next to page titles, made by the docs template):
 # on / off for this project, as DOCS_EDIT in .agentkit (the docs server reads it on each request).
 # .agentkit is saved alone in git, so the setting goes with the project.
+# Interactive illustrations: shared parts, on request only (design system: templates/docs/src/content/docs/illustrations.mdx)
+cmd_docs_illustrations() {
+  need_repo
+  local root; root="$(here_root)"; load_project_conf "$root"
+  local dir="$root/$DOCS_DIR" sub="${1:-}"
+  if [ "$sub" = "guide" ]; then say "$KIT_DIR/templates/docs/src/content/docs/illustrations.mdx"; return 0; fi
+  [ -f "$dir/package.json" ] || die "No docs website in this project ($DOCS_DIR/). Run: kit docs init \"Title\"" 2
+  case "$sub" in
+    ""|--page)
+      node "$KIT_DIR/lib/docs-upgrade.mjs" "$dir" "--illustrations${sub:+-page}" || die "Nothing was changed (see above)."
+      [ -z "$sub" ] || say "Put it in the menu (sidebar in $DOCS_DIR/astro.config.mjs): { label: 'Illustration design system', link: '/illustrations/' },"
+      say "Next: kit docs illustrations new <Name>, and read the design system: kit docs illustrations guide";;
+    new) node "$KIT_DIR/lib/docs-upgrade.mjs" "$dir" --new-illustration "${2:-}" || die "Usage: kit docs illustrations new <Name>   (e.g. WaterFilter)";;
+    check) shift; KIT_ROOT="$root" KIT_STATE_DIR="$KIT_STATE_DIR" node "$KIT_DIR/lib/illustration-check.mjs" "$@";;
+    *) die "Usage: kit docs illustrations [--page] | new <Name> | check <address>... | guide";;
+  esac
+}
+
 cmd_docs_edit() {
   need_repo
   in_workcopy && die "Run this in the real project, not a work copy."
@@ -674,8 +692,9 @@ cmd_docs() {
     update) cmd_docs_update "$@";;
     service) cmd_docs_service "$@";;
     edit) cmd_docs_edit "$@";;
+    illustrations) cmd_docs_illustrations "$@";;
     url) cmd_docs_url;;
-    *) die "Usage: kit docs init \"Title\" | upgrade | build | update [\"msg\"] | service [port] | edit on|off | url";;
+    *) die "Usage: kit docs init \"Title\" | upgrade | build | update [\"msg\"] | service [port] | edit on|off | illustrations | url";;
   esac
 }
 
@@ -692,6 +711,7 @@ cmd_doctor() {
   chk "/feature skill linked" "test -f $HOME/.claude/skills/feature/SKILL.md" "run install.sh"
   chk "/init-project skill linked" "test -f $HOME/.claude/skills/init-project/SKILL.md" "run install.sh"
   chk "/consult skill linked" "test -f $HOME/.claude/skills/consult/SKILL.md" "run install.sh"
+  chk "illustration skill linked" "test -f $HOME/.claude/skills/illustration/SKILL.md" "run install.sh"
   chk "reviewer agents linked (team check)" "test -f $HOME/.claude/agents/kit-product-reviewer.md && test -f $HOME/.claude/agents/kit-architect-reviewer.md && test -f $HOME/.claude/agents/kit-qa-reviewer.md" "run install.sh"
   if [ -d "$KIT_STATE_DIR/shots/node_modules/playwright-core" ]; then ok "screenshot tool: the kit's copy (kit shots)"
   else say "  [i]  screenshot tool: the project's own Playwright, or run: kit shots setup"; fi
@@ -735,6 +755,7 @@ kit - homelab agent kit helper (normally used by Claude, not typed by you)
   kit docs url               show the docs website address
   kit docs update ["msg"]    after editing docs pages: rebuild the website and save them
   kit docs upgrade           add the kit's docs features (diagrams by pele, zoom, SVG and code copy, version pill, page actions, Export, Edit, picture checks) to a docs website
+  kit docs illustrations     add the shared parts of the interactive illustrations (then: new <Name>, check <address>..., guide)
   kit docs edit on|off       let anyone who can open the docs website change its pages' text in the browser (off by default)
 
 Used by Claude / Codex during /feature, /consult and /init-project:

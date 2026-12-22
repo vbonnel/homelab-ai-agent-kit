@@ -29,7 +29,7 @@ SUDO=""; [ "$(id -u)" -ne 0 ] && SUDO="sudo"
 # ------------------------------------------------------------- uninstall ---
 if [ $UNINSTALL -eq 1 ]; then
   step "Removing the agent kit"
-  for s in feature init-project consult; do
+  for s in feature init-project consult illustration; do
     [ -L "$CLAUDE_DIR/skills/$s" ] && rm "$CLAUDE_DIR/skills/$s" && ok "removed skill /$s"
   done
   for f in "$CLAUDE_DIR"/agents/*.md; do
@@ -135,7 +135,7 @@ fi
 # ----------------------------------------------- 6. claude & codex config -
 step "6/7 Claude Code & Codex setup: skills, rules, permissions, delegation"
 mkdir -p "$CLAUDE_DIR/skills" "$CODEX_DIR" "$CONF_DIR"
-for s in feature init-project consult; do
+for s in feature init-project consult illustration; do
   target="$CLAUDE_DIR/skills/$s"
   if [ -e "$target" ] && [ ! -L "$target" ]; then mv "$target" "$target.bak-$(date +%s)"; warn "moved your old '$s' skill aside"; fi
   ln -sfn "$KIT_DIR/claude/skills/$s" "$target" && ok "skill /$s"

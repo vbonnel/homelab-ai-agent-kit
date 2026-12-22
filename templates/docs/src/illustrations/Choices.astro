@@ -1,0 +1,16 @@
+---
+/**
+ * agent-kit: managed file. `kit docs upgrade` replaces it with the kit's newest version;
+ * delete this line to keep your own version instead.
+ *
+ * A row of 2 to 5 choices above the picture, one chosen at a time (player.ts: choices()).
+ */
+interface Props { label: string; options: { value: string; label: string }[]; selected?: string }
+const { label, options, selected = options[0].value } = Astro.props;
+---
+
+<div class="ill-choices" role="group" aria-label={label}>
+	{options.map((option) => (
+		<button type="button" data-choice={option.value} aria-pressed={option.value === selected ? 'true' : 'false'}>{option.label}</button>
+	))}
+</div>

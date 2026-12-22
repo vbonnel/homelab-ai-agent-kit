@@ -1,0 +1,20 @@
+---
+/**
+ * agent-kit: managed file. `kit docs upgrade` replaces it with the kit's newest version;
+ * delete this line to keep your own version instead.
+ *
+ * A label in a flat drawing: a dot on the part, a line to the side, a name and an optional short
+ * note. `x`, `y`: the part. `to`: where the text starts. `side="left"`: the text ends there.
+ */
+interface Props { x: number; y: number; to: number; label: string; note?: string; side?: 'left' | 'right' }
+const { x, y, to, label, note, side = 'right' } = Astro.props;
+const anchor = side === 'left' ? 'end' : 'start';
+const text = side === 'left' ? to - 6 : to + 6;
+---
+
+<g>
+	<path d={`M${x} ${y}H${to}`} stroke="var(--ill-leader)" stroke-width="1.5"></path>
+	<circle cx={x} cy={y} r="3.2" fill="var(--ill-dot)" stroke="#fff" stroke-width="1.5"></circle>
+	<text class="strong" x={text} y={note ? y - 2 : y + 4} text-anchor={anchor}>{label}</text>
+	{note && <text x={text} y={y + 13} text-anchor={anchor}>{note}</text>}
+</g>

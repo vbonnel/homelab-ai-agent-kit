@@ -1,0 +1,53 @@
+---
+/**
+ * agent-kit: managed file. `kit docs upgrade` replaces it with the kit's newest version;
+ * delete this line to keep your own version instead.
+ *
+ * Example in 2D: a flat drawing with a material and callouts. A slider is enough: no Play.
+ */
+import Frame from '../Frame.astro';
+import Materials from '../Materials.astro';
+import Callout from '../Callout.astro';
+import Controls from '../Controls.astro';
+import { load, start, unit, words } from './lever';
+const id = 'lever-' + crypto.randomUUID();
+---
+
+<Frame title="Why is a long lever easier to push?">
+	<lever-illustration class="ill" role="group" aria-label="Why is a long lever easier to push?">
+		<svg class="ill-scene" viewBox="0 72 360 108" role="img" aria-label={words(start)}>
+			<Materials id={id} use={['wood']} />
+			<path d="M20 166H340" stroke="var(--ill-leader)" stroke-width="4" stroke-linecap="round"></path>
+			<rect x="38" y="128" width="306" height="10" rx="2" fill={`url(#${id}-wood)`} stroke="var(--ill-wood-edge)" stroke-width="1.5"></rect>
+			<path d="M110 139L128 165H92Z" fill="var(--ill-steel-2)" stroke="var(--ill-outline)" stroke-width="1.5" stroke-linejoin="round"></path>
+			<rect x="44" y="92" width="36" height="35" rx="3" fill="var(--ill-amber-1)" stroke="var(--ill-amber-3)" stroke-width="1.5"></rect>
+			<g data-push transform={`translate(${110 + start * unit} 0)`}>
+				<path d="M0 84V120M-7 112L0 121L7 112" fill="none" stroke="var(--ill-blue-2)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path>
+			</g>
+			<Callout x={62} y={104} to={104} label="Load" note={load + ' kg'} />
+			<Callout x={110} y={154} to={150} label="Pivot" />
+		</svg>
+		<p class="ill-result" role="status">{words(start)}</p>
+		<Controls label="Distance to the push" min={1} max={4} step={0.5} value={start} text={start + ' m'} />
+	</lever-illustration>
+</Frame>
+
+<script>
+	import { illustration, say } from '../player';
+	import { start, unit, words } from './lever';
+
+	illustration('lever-illustration', (root, signal) => {
+		const svg = root.querySelector('.ill-scene')!;
+		const slider = root.querySelector('input')!;
+		function draw(metres: number) {
+			root.querySelector('[data-push]')!.setAttribute('transform', `translate(${110 + metres * unit} 0)`);
+			root.querySelector('output')!.textContent = metres + ' m';
+			slider.value = String(metres);
+			slider.setAttribute('aria-valuetext', metres + ' metres');
+			svg.setAttribute('aria-label', words(metres));
+			say(root, words(metres));
+		}
+		slider.addEventListener('input', () => draw(slider.valueAsNumber), { signal });
+		root.querySelector('[data-reset]')!.addEventListener('click', () => draw(start), { signal });
+	});
+</script>

@@ -1,0 +1,28 @@
+---
+/**
+ * agent-kit: managed file. `kit docs upgrade` replaces it with the kit's newest version;
+ * delete this line to keep your own version instead.
+ *
+ * The row under the picture: Play (optional), Reset, and one slider (optional).
+ * Always last in the illustration. `text` is the slider's value in words ("12 L").
+ */
+import { wordsFor } from './words';
+interface Props {
+	play?: boolean; lang?: string;
+	label?: string; min?: number; max?: number; step?: number; value?: number; text?: string;
+}
+const { play = false, lang = Astro.locals.starlightRoute?.lang, label, min = 0, max = 100, step = 1, value = min, text } = Astro.props;
+const words = wordsFor(lang);
+---
+
+<div class="ill-controls">
+	{play && <button type="button" data-play={words.play} data-pause={words.pause} data-resume={words.resume}>{words.play}</button>}
+	<button type="button" data-reset>{words.reset}</button>
+	{label && (
+		<label>
+			<span>{label}</span>
+			<input type="range" min={min} max={max} step={step} value={value} aria-valuetext={text} />
+			{text && <output>{text}</output>}
+		</label>
+	)}
+</div>
