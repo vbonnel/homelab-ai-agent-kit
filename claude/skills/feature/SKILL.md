@@ -60,6 +60,9 @@ little time and often works from a phone: short plain messages, no git jargon.
 
 ## Step 1 - Work copy
 1. Choose a short name: 2-4 words, lowercase, dashes (`weekly-schedule`).
+   First look in `specs/backlog.md` (when there is one) for an open line (`- [ ]`) that asks
+   for the same thing, also in other words: the feature takes that line's short name, unchanged.
+   A line without a short name: choose one.
 2. Run `kit start <name>`. A request that starts with an idea number (`[W-17] ...`):
    `kit start <name> --idea W-17`, so the owner's ideas dashboard shows it as started right away.
    - Exit code 10 means the real project has unsaved changes that the work copy
@@ -84,6 +87,7 @@ little time and often works from a phone: short plain messages, no git jargon.
    A request that starts with an idea number (`[W-17] ...`) gives the line `Idea: W-17`
    right under `Status:`, so the owner's ideas dashboard can follow it; the number is not
    part of the name or the title.
+   A backlog line this feature builds: name it in Changes (`specs/backlog.md`: tick `<its name>`).
    Small: only the header, Goal, Changes, Try it and Acceptance checks. Normal:
    every section. The spec defines exact files, functions, behaviour, edge cases,
    ordered tasks each with its test, and how tests avoid the real database (per
@@ -145,6 +149,9 @@ If the project has a docs website (`docs/`, or `DOCS_DIR` in `.agentkit`):
    - Test checklist (`testing.md`, when the site has it): add this feature's
      "Try it" steps to the matching area, merged with what is there (it stays a
      2-5 minute tour), and mark the steps a test now covers with the test's name.
+   - Page of next ideas (a roadmap, ideas or "what's next" page, when the site has one): bring it
+     up to date. An idea this feature builds is no longer shown as still to do (removed or marked
+     done, the way that page does it); parts split off in Step 2 join it.
    Diagrams: ```mermaid blocks; mark boxes with `:::service`, `:::data`, `:::external`... (list
    in `docs/src/diagrams/theme.css`).
    An interactive illustration (a picture the reader can move): use the illustration skill.
@@ -207,8 +214,12 @@ spec and save it.
    to it: the test's name, a command and its result, or a screenshot's file
    (superpowers:verification-before-completion when installed). No proof, no
    tick: fix the gap (then `kit test`, `kit save`) or say plainly what is unproven.
-6. If AGENTS.md says how to refresh the code map (e.g. codebase.md), do it now.
-7. `Status: ready to merge`, `kit save "ready: <name>"`, then `kit review`: it
+6. **Backlog**: look at the open lines of `specs/backlog.md` again. Tick (`- [x]`) each line this
+   feature builds, here in the work copy, also when it has another name but says the same thing.
+   Only a part is built: leave the line open, make it say what is left and give it a new short
+   name (this one now belongs to this feature and its spec).
+7. If AGENTS.md says how to refresh the code map (e.g. codebase.md), do it now.
+8. `Status: ready to merge`, `kit save "ready: <name>"`, then `kit review`: it
    makes the "Changes waiting" page (summary, Try it, screenshots, review, tests,
    the changes) and prints its address after `REVIEW PAGE:`.
 
