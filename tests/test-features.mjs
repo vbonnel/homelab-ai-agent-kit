@@ -114,6 +114,23 @@ test('a feature keeps the number of its idea: open, live, undone', () => {
   assert.deepEqual(idea(), [['undone', 'W-17', 'Dark mode']], 'its spec is gone from the project: read from its merge');
 });
 
+test('the number given at the start counts before the spec is written, and the spec says it after', () => {
+  const p = project();
+  const open = () => p.features().map((f) => [f.name, f.state, f.idea]);
+  p.must(['start', 'dark-mode', '--idea', 'W-17']);
+  assert.deepEqual(open(), [['dark-mode', 'in-progress', 'W-17']]);
+  mkdirSync(join(p.wt('dark-mode'), 'specs'), { recursive: true });
+  writeFileSync(join(p.wt('dark-mode'), 'specs/dark-mode.md'), '# Dark mode\n\nStatus: planning\nIdea: W-18\n');
+  assert.deepEqual(open(), [['dark-mode', 'in-progress', 'W-18']]);
+  assert.equal(p.git('-C', p.wt('dark-mode'), 'status', '--short', '.kit'), '', 'it is never saved with the project');
+});
+
+test('a wrong idea number never stops the work', () => {
+  const p = project();
+  for (const [name, ...args] of [['a', '--idea', 'last week'], ['b', '--idea'], ['c', '--anyway', '--idea', 'HO-3']]) assert.equal(p.kit(['start', name, ...args]).status, 0, name);
+  assert.deepEqual(Object.fromEntries(p.features().map((f) => [f.name, f.idea])), { a: undefined, b: undefined, c: 'HO-3' });
+});
+
 test('no idea without a number in the spec, and only a number counts', () => {
   const p = project();
   p.merge('plain');
