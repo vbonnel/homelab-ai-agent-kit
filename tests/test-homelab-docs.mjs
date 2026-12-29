@@ -61,8 +61,8 @@ test('install.sh --quick adds the empty setting once, and keeps a name set by ha
 });
 
 test('review page: shows the message the merge will send, and nothing when there is none', async () => {
-  const { pageHtml } = await import(join(KIT_DIR, 'lib/review-page.mjs'));
-  const page = (section) => pageHtml({ name: 'new-port', spec: `# New port\n\nStatus: ready to merge\n\n## Goal\nMove.\n${section}` });
+  const { renderReviewPage, specSections } = await import(join(KIT_DIR, 'lib/review-page.mjs'));
+  const page = (section) => renderReviewPage({ name: 'new-port', spec: specSections(`# New port\n\nStatus: ready to merge\n\n## Goal\nMove.\n${section}`) });
   const html = page('\n## Homelab docs\nHomelab docs update. The app moved from port 1 to <b>2</b>.\n');
   assert.match(html, /After the merge, the homelab docs are told/);
   assert.match(html, /moved from port 1 to &lt;b&gt;2&lt;\/b&gt;/);

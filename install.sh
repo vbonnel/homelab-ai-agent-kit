@@ -169,6 +169,10 @@ if [ ! -f "$CONF_DIR/config" ]; then
 # Homelab agent kit - settings for this container
 DOCS_PORT=4321
 
+# The Claude session that keeps your homelab's docs, by its exact name in quotes: /feature tells it
+# when a change alters the homelab (a port, a service, a backup...). Empty = off
+HOMELAB_DOCS_SESSION=
+
 # Specialist delegation (consult) - opt-in only
 CONSULT_PROVIDERS=anthropic,openai,gemini
 CONSULT_DEFAULT_PROVIDER=gemini
@@ -195,6 +199,9 @@ else
   # Raise the old consult defaults (2 minutes, 4096 tokens); values changed by hand are kept
   sed -i 's/^CONSULT_TIMEOUT_SECS=120$/CONSULT_TIMEOUT_SECS=600/' "$CONF_DIR/config" 2>/dev/null || true
   sed -i 's/^CONSULT_MAX_OUTPUT_TOKENS=4096$/CONSULT_MAX_OUTPUT_TOKENS=16384/' "$CONF_DIR/config" 2>/dev/null || true
+  if ! grep -q '^HOMELAB_DOCS_SESSION=' "$CONF_DIR/config"; then
+    printf '\n# The Claude session that keeps your homelab'"'"'s docs, by its exact name in quotes: /feature tells it\n# when a change alters the homelab (a port, a service, a backup...). Empty = off\nHOMELAB_DOCS_SESSION=\n' >> "$CONF_DIR/config"
+  fi
   # Non-destructively append any new default CONSULT_* settings missing on existing containers
   added_conf=0
   ensure_conf() {

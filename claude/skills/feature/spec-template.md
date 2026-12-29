@@ -51,5 +51,9 @@ screenshot file.>
 <At the final check: code review (and security review) findings fixed / not fixed (why);
 follow-ups added to specs/backlog.md.>
 
+## Homelab docs
+<Only when `kit homelab-docs` names a session: `none` (most changes), or the message to send after
+the merge.>
+
 ## Implementation notes
 <Anything else: style to follow, traps to avoid, files not to touch.>
