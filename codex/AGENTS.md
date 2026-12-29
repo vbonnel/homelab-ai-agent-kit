@@ -32,8 +32,8 @@ is used as the primary coding and orchestrating agent in this container.
   make the work copy too: `kit start <name> --idea W-17`.
 - A request that is an open line of `specs/backlog.md`, also in other words, takes that line's short
   name. Tick the line (`- [x]`) in the work copy before asking to merge; when only a part is built,
-  leave it open and make it say what is left. When the docs website has a page of next ideas
-  (e.g. a roadmap), bring it up to date too.
+  leave it open, make it say what is left and give it a new short name. When the docs website has a
+  page of next ideas (e.g. a roadmap), bring it up to date too.
 - Before asking to merge: follow the project's `REVIEW.md`, take screenshots of
   changed screens with `kit shots` when AGENTS.md says how to preview a work
   copy, run `kit review` and give the owner the page address it prints with

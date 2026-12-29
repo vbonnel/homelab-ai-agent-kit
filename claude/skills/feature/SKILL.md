@@ -216,7 +216,8 @@ spec and save it.
    tick: fix the gap (then `kit test`, `kit save`) or say plainly what is unproven.
 6. **Backlog**: look at the open lines of `specs/backlog.md` again. Tick (`- [x]`) each line this
    feature builds, here in the work copy, also when it has another name but says the same thing.
-   Only a part is built: leave the line open and make it say what is left.
+   Only a part is built: leave the line open, make it say what is left and give it a new short
+   name (this one now belongs to this feature and its spec).
 7. If AGENTS.md says how to refresh the code map (e.g. codebase.md), do it now.
 8. `Status: ready to merge`, `kit save "ready: <name>"`, then `kit review`: it
    makes the "Changes waiting" page (summary, Try it, screenshots, review, tests,

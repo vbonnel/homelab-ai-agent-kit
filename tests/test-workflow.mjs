@@ -498,9 +498,9 @@ test('/feature: a backlog line that gets built gives its name and is ticked befo
   const step = (n) => s.split(/^## Step /m).find((part) => part.startsWith(`${n} `)).replace(/\s+/g, ' ');
   assert.match(step(1), /`specs\/backlog\.md`.*other words.*short name.*Run `kit start <name>`/, 'the name comes from the line, before the work copy');
   assert.match(step(4), /next ideas/);
-  assert.match(step(5), /`- \[x\]`.*Only a part.*`Status: ready to merge`/, 'ticked in the work copy, before the merge');
+  assert.match(step(5), /`- \[x\]`.*Only a part.*new short name.*`Status: ready to merge`/, 'ticked in the work copy, before the merge');
   assert.match(read('claude/skills/feature/spec-template.md'), /`specs\/backlog\.md`: tick/);
-  assert.match(read('codex/AGENTS.md').replace(/\s+/g, ' '), /`specs\/backlog\.md`.*`- \[x\]`.*next ideas/);
+  assert.match(read('codex/AGENTS.md').replace(/\s+/g, ' '), /`specs\/backlog\.md`.*`- \[x\]`.*new short name.*next ideas/);
 });
 
 test('spec template: assumptions, tasks, test plan, try-it steps, team check, review', () => {
