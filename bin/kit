@@ -188,6 +188,23 @@ cmd_status() {
 # ------------------------------------------------------------------- save ---
 # Stop if the staged files (limited to paths "$@", or all) hold secrets/data or files
 # over 20 MB. Unstages those paths first, so nothing bad is ever saved.
+# Where each feature stands (lib/features.mjs): in progress, waiting for the owner, live, undone...
+cmd_features() {
+  need_repo
+  command -v node >/dev/null || die "node is needed for kit features."
+  node "$KIT_DIR/lib/features.mjs" "$(main_root)" "$@"
+}
+
+# Run at the end of the owner's own deploy script: what is saved now is what is live.
+cmd_published() {
+  need_repo
+  local main mode; main="$(main_root)"
+  mode="$(sed -n 's/^PUBLISH=\([a-z]*\).*/\1/p' "$main/.agentkit" 2>/dev/null | tail -n1)"
+  [ "$mode" = manual ] || die "Only for a project with PUBLISH=manual in its .agentkit (a merge is live at once, or once pushed)."
+  git -C "$main" update-ref refs/kit/published HEAD || die "Could not note the published version."
+  say "PUBLISHED: version $(git -C "$main" rev-parse --short HEAD) is noted as live."
+}
+
 refuse_bad_staged() {
   local bad big
   bad="$(git diff --cached --name-only -- "$@" | grep -E '(^|/)\.env$|(^|/)\.env\.(local|production|prod)$|\.(db|sqlite|sqlite3)$|(^|/)id_(rsa|ed25519)|\.(pem|key|p12)$' || true)"
@@ -751,6 +768,8 @@ kit - homelab agent kit helper (normally used by Claude, not typed by you)
   kit version                show installed kit version
   kit update                 update the kit from GitHub and re-install
   kit status                 list work copies in progress
+  kit features [--all] [--json]
+                             where every feature stands: in progress, waiting for you, to publish, live, undone
   kit consult ...            delegate a read-only task (review, investigate, tests, compare, ask)
   kit docs url               show the docs website address
   kit docs update ["msg"]    after editing docs pages: rebuild the website and save them
@@ -770,6 +789,7 @@ Used by Claude / Codex during /feature, /consult and /init-project:
   kit diff [--stat]             changes made in this work copy
   kit merge <name>              test, then merge a work copy into the real project
   kit discard <name>            delete a work copy (real project untouched)
+  kit published                 note the current version as live (for the owner's deploy script, PUBLISH=manual)
   kit env-keys                  list .env key names (never values)
   kit env-ensure KEY            add an empty KEY= line to .env
   kit docs init "Title" | upgrade | build | update ["msg"] | service [port] | edit on|off|status | url
@@ -781,6 +801,8 @@ sub="${1:-help}"; shift || true
 case "$sub" in
   start) cmd_start "$@";;
   status) cmd_status "$@";;
+  features) cmd_features "$@";;
+  published) cmd_published "$@";;
   ports) cmd_ports "$@";;
   review) cmd_review "$@";;
   shots) cmd_shots "$@";;

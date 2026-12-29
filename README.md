@@ -250,6 +250,8 @@ or maths in labels show as plain text.
 | `kit doctor` | checks that everything is installed and configured |
 | `kit version` | shows installed kit version |
 | `kit status` | lists work copies in progress (with their ports) |
+| `kit features [--all] [--json]` | where every feature stands: in progress, waiting for your yes, merged but to publish, live, undone. Read from git, not from the specs' `Status:` line |
+| `kit published` | notes the current version as live: last line of your own deploy script, with `PUBLISH=manual` |
 | `kit ports` | the work copy's own ports (`KIT_PORT_BASE`) |
 | `kit shots <address>` | desktop and phone screenshots into `.kit/shots/` |
 | `kit shots --check <address>...` | the same pictures as a smoke test (for `scripts/test.sh`): fails on an HTTP error, a script or console error, a failed request or a page wider than a phone |
@@ -284,7 +286,7 @@ claude/agents/              read-only reviewer agents for /feature's team check 
 codex/AGENTS.md             global rules for Codex (linked into ~/.codex/AGENTS.md)
 templates/docs/             the standard docs website (Starlight, diagrams drawn by pele, diagram and picture zoom, SVG and code copy, version pill, page actions, Export button, Edit button, picture checks)
 lib/                        helpers (consult.mjs, docs web server and its page saving, docs upgrade, settings merge,
-                            review-page.mjs for kit review, shots.mjs for kit shots,
+                            review-page.mjs for kit review, features.mjs for kit features, shots.mjs for kit shots,
                             illustration-check.mjs for kit docs illustrations check)
 ```
 
@@ -323,6 +325,9 @@ is cheaper in a fresh session (`/clear`). To keep a skill, set it to `"on"` in y
 ```ini
 DOCS_DIR=docs                # where the docs website is (default: docs)
 DOCS_PORT=4321               # written by `kit docs service`
+PUBLISH=manual               # when a merge is not live at once: `manual` = after your deploy script,
+                             # which ends with `kit published`; `push` = once pushed to GitHub;
+                             # missing = live as soon as it is merged
 DOCS_EDIT=on                 # Edit button on (kit docs edit on / off); missing = off
 DOCS_EDIT_HOSTS=docs.lan     # optional: names (not IP addresses) the website is opened with,
                              # when editing should work through them too

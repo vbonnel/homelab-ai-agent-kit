@@ -98,14 +98,14 @@ little time and often works from a phone: short plain messages, no git jargon.
      AskUserQuestion call (2-3 options each, your recommendation first and
      marked "(Recommended)"). Write the answers into the spec as the owner's
      decisions.
-5. `kit save "plan: <name>"`.
+5. `Status: plan ready`, `kit save "plan: <name>"`.
 6. Show the owner a plain summary (at most 10 lines): what will change, what
    they will notice, any risk (database change, new setting in .env, restart
    needed), the assumptions you made (1-3 lines), and for a normal size one line
    on the team check. Do not paste the spec.
 7. Alert the phone ("plan ready"). AskUserQuestion "Here's the plan. OK?" with options
    "Go ahead" / "Change something" / "Cancel".
-   - Change: update the spec, save, ask again.
+   - Change: `Status: planning` while you update the spec, then step 5 again and ask again.
    - Cancel: ExitWorktree (keep), then `kit discard <name>`; confirm in one line.
 8. Set `Status: approved`, `kit save "plan approved: <name>"`.
 

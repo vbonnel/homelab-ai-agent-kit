@@ -52,6 +52,8 @@
       "Bash(kit consult *)",
       "Bash(kit start *)",
       "Bash(kit status)",
+      "Bash(kit features)",
+      "Bash(kit features *)",
       "Bash(kit ports)",
       "Bash(kit review)",
       "Bash(kit review *)",
@@ -87,6 +89,7 @@
     "ask": [
       "Bash(kit merge *)",
       "Bash(kit discard *)",
+      "Bash(kit published*)",
       "Bash(kit shots setup*)",
       "Bash(kit save --main *)",
       "Bash(kit save * --main)",
