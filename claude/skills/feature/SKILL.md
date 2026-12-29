@@ -60,7 +60,8 @@ little time and often works from a phone: short plain messages, no git jargon.
 
 ## Step 1 - Work copy
 1. Choose a short name: 2-4 words, lowercase, dashes (`weekly-schedule`).
-2. Run `kit start <name>`.
+2. Run `kit start <name>`. A request that starts with an idea number (`[W-17] ...`):
+   `kit start <name> --idea W-17`, so the owner's ideas dashboard shows it as started right away.
    - Exit code 10 means the real project has unsaved changes that the work copy
      would not include. List them in plain words and ask (AskUserQuestion):
      "Save them into the project first (recommended)" -> `kit save --main
