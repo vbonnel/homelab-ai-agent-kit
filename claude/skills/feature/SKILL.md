@@ -80,6 +80,9 @@ little time and often works from a phone: short plain messages, no git jargon.
      `specs/backlog.md` (`- [ ] <short name>: <what, one line> (from <name>, <date>)`)
      and say so in the plan summary.
 3. Write `specs/<name>.md` from `${CLAUDE_SKILL_DIR}/spec-template.md`.
+   A request that starts with an idea number (`[W-17] ...`) gives the line `Idea: W-17`
+   right under `Status:`, so the owner's ideas dashboard can follow it; the number is not
+   part of the name or the title.
    Small: only the header, Goal, Changes, Try it and Acceptance checks. Normal:
    every section. The spec defines exact files, functions, behaviour, edge cases,
    ordered tasks each with its test, and how tests avoid the real database (per
