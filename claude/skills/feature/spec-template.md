@@ -23,6 +23,7 @@ answers to the team check's questions.>
 ## Changes
 <File by file. Be exact: file path, function/class, new behaviour, edge cases.>
 - `path/to/file.py`: ...
+- `specs/backlog.md`: tick `<name of the line>` <only when this feature builds a line of it>
 
 ## Tasks
 <Normal size only. In order; each one small, with the test that proves it, e.g.

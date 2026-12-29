@@ -493,6 +493,16 @@ test('/feature: team check, superpowers steps, screens, independent review, evid
   assert.doesNotMatch(s, /two questions/i);
 });
 
+test('/feature: a backlog line that gets built gives its name and is ticked before the merge', () => {
+  const s = read('claude/skills/feature/SKILL.md');
+  const step = (n) => s.split(/^## Step /m).find((part) => part.startsWith(`${n} `)).replace(/\s+/g, ' ');
+  assert.match(step(1), /`specs\/backlog\.md`.*other words.*short name.*Run `kit start <name>`/, 'the name comes from the line, before the work copy');
+  assert.match(step(4), /next ideas/);
+  assert.match(step(5), /`- \[x\]`.*Only a part.*`Status: ready to merge`/, 'ticked in the work copy, before the merge');
+  assert.match(read('claude/skills/feature/spec-template.md'), /`specs\/backlog\.md`: tick/);
+  assert.match(read('codex/AGENTS.md').replace(/\s+/g, ' '), /`specs\/backlog\.md`.*`- \[x\]`.*next ideas/);
+});
+
 test('spec template: assumptions, tasks, test plan, try-it steps, team check, review', () => {
   const t = read('claude/skills/feature/spec-template.md');
   for (const h of ['## Assumptions', '## Tasks', '## Test plan', '## Try it', '## Team check', '## Review']) assert.ok(t.includes(h), h);

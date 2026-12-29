@@ -144,7 +144,8 @@ To undo a merged feature, just say: **"undo the last feature"**.
   and `kit-qa-reviewer` (in `claude/agents/`, linked into `~/.claude/agents/`) read the draft plan
   and answer in 15 lines or fewer: MUST FIX, QUESTION FOR OWNER (with options), SUGGEST. They can
   only read files and run on Sonnet, to spare your plan's limits. A request too big for one change
-  is split: the other parts wait in `specs/backlog.md`.
+  is split: the other parts wait in `specs/backlog.md`. A feature that builds one of those lines takes
+  its name and ticks it (`- [x]`) before the merge.
 - **Independent review.** `/code-review` (level `low` for small changes, `medium` for normal ones,
   `high` for database changes or internet-facing projects) reviews the work copy's branch, following
   the project's `REVIEW.md`. `/security-review` runs too when `AGENTS.md` says `Internet-facing: yes`

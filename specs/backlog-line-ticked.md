@@ -1,6 +1,6 @@
 # A backlog line that gets built is ticked
 
-Status: plan ready
+Status: building
 Size: small
 Database change: no
 New settings (.env keys): none
