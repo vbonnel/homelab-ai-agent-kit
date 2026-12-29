@@ -24,6 +24,9 @@ is used as the primary coding and orchestrating agent in this container.
   never a fixed port (other sessions may be testing at the same time).
 - Each plan (`specs/<name>.md`) has "Try it" steps for the owner. When the
   docs website has a test checklist page (`testing.md`), add them there.
+- Keep the `Status:` line of the plan current and saved (`kit features` reads it to
+  show what waits for the owner): `Status: plan ready` before asking for the OK on the
+  plan, `Status: building` after the yes, `Status: ready to merge` before asking to merge.
 - Before asking to merge: follow the project's `REVIEW.md`, take screenshots of
   changed screens with `kit shots` when AGENTS.md says how to preview a work
   copy, run `kit review` and give the owner the page address it prints with
