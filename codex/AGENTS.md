@@ -32,6 +32,11 @@ is used as the primary coding and orchestrating agent in this container.
   copy, run `kit review` and give the owner the page address it prints with
   the "Try it" steps.
 
+- After a merge that changes a fact about the homelab itself (a service, a container, an address, a
+  port, who can reach it, a scheduled job, a backup, where data is kept), run `kit homelab-docs`.
+  When it names a session, write a message that starts with `Homelab docs update.` (container and
+  project, before, now, since when; no secrets) and give it to the owner to paste in that session.
+
 - Interactive illustration in a docs page: first read the design system, the file
   `kit docs illustrations guide` prints, and follow it.
 

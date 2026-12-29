@@ -251,6 +251,7 @@ or maths in labels show as plain text.
 | `kit version` | shows installed kit version |
 | `kit status` | lists work copies in progress (with their ports) |
 | `kit features [--all] [--json]` | where every feature stands: in progress, waiting for your yes, merged but to publish, live, undone. Read from git, not from the specs' `Status:` line |
+| `kit homelab-docs` | the session `/feature` tells when a change alters the homelab, or `none` (see `HOMELAB_DOCS_SESSION`) |
 | `kit published` | notes the current version as live: last line of your own deploy script, with `PUBLISH=manual` |
 | `kit ports` | the work copy's own ports (`KIT_PORT_BASE`) |
 | `kit shots <address>` | desktop and phone screenshots into `.kit/shots/` |
@@ -352,6 +353,9 @@ in git by the kit: keeping their history is the project's choice.
 
 ```ini
 DOCS_PORT=4321
+HOMELAB_DOCS_SESSION=                # exact name, in quotes, of the Claude session (Remote Control) that
+                                     # keeps your homelab's docs. After a merge that changes a port, a
+                                     # service, a backup..., /feature sends it the facts. Empty = off
 
 # Specialist delegation (consult) - opt-in only
 CONSULT_PROVIDERS=anthropic,openai,gemini

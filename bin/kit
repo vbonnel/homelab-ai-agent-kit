@@ -195,12 +195,27 @@ cmd_features() {
   node "$KIT_DIR/lib/features.mjs" "$(main_root)" "$@"
 }
 
+# The project's PUBLISH setting: '' (a merge is live at once), push or manual
+publish_mode() { sed -n 's/^PUBLISH=\([a-z]*\).*/\1/p' "$1/.agentkit" 2>/dev/null | tail -n1; }
+
+# The Claude session that keeps the homelab's docs (HOMELAB_DOCS_SESSION in this container's
+# config): /feature sends it a message after a merge that changes a fact about the homelab.
+cmd_homelab_docs() {
+  need_repo
+  if [ -z "${HOMELAB_DOCS_SESSION:-}" ]; then say "HOMELAB DOCS: none (nothing to write or send)"; return 0; fi
+  say "HOMELAB DOCS SESSION: $HOMELAB_DOCS_SESSION"
+  case "$(publish_mode "$(main_root)")" in
+    push) say "LIVE: not at the merge, once pushed to GitHub" ;;
+    manual) say "LIVE: not at the merge, after the owner's deploy script" ;;
+    *) say "LIVE: at the merge" ;;
+  esac
+}
+
 # Run at the end of the owner's own deploy script: what is saved now is what is live.
 cmd_published() {
   need_repo
-  local main mode; main="$(main_root)"
-  mode="$(sed -n 's/^PUBLISH=\([a-z]*\).*/\1/p' "$main/.agentkit" 2>/dev/null | tail -n1)"
-  [ "$mode" = manual ] || die "Only for a project with PUBLISH=manual in its .agentkit (a merge is live at once, or once pushed)."
+  local main; main="$(main_root)"
+  [ "$(publish_mode "$main")" = manual ] || die "Only for a project with PUBLISH=manual in its .agentkit (a merge is live at once, or once pushed)."
   git -C "$main" update-ref refs/kit/published HEAD || die "Could not note the published version."
   say "PUBLISHED: version $(git -C "$main" rev-parse --short HEAD) is noted as live."
 }
@@ -789,6 +804,7 @@ Used by Claude / Codex during /feature, /consult and /init-project:
   kit diff [--stat]             changes made in this work copy
   kit merge <name>              test, then merge a work copy into the real project
   kit discard <name>            delete a work copy (real project untouched)
+  kit homelab-docs              the session to tell when a change alters the homelab (HOMELAB_DOCS_SESSION), or none
   kit published                 note the current version as live (for the owner's deploy script, PUBLISH=manual)
   kit env-keys                  list .env key names (never values)
   kit env-ensure KEY            add an empty KEY= line to .env
@@ -803,6 +819,7 @@ case "$sub" in
   status) cmd_status "$@";;
   features) cmd_features "$@";;
   published) cmd_published "$@";;
+  homelab-docs) cmd_homelab_docs "$@";;
   ports) cmd_ports "$@";;
   review) cmd_review "$@";;
   shots) cmd_shots "$@";;
