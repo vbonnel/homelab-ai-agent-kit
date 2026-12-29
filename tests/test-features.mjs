@@ -37,16 +37,16 @@ function project({ agentkit } = {}) {
   const must = (args, cwd) => { const r = kit(args, cwd); assert.equal(r.status, 0, `kit ${args.join(' ')}: ${r.stdout}${r.stderr}`); return r.stdout; };
   const wt = (name) => join(P, '.claude/worktrees', name);
   // A work copy whose spec has this status (null: no spec yet)
-  const open = (name, status, title = `Title of ${name}`) => {
+  const open = (name, status, title = `Title of ${name}`, idea = '') => {
     must(['start', name]);
     if (status === null) return;
     mkdirSync(join(wt(name), 'specs'), { recursive: true });
-    writeFileSync(join(wt(name), `specs/${name}.md`), `# ${title}\n\nStatus: ${status}\nSize: small\n`);
+    writeFileSync(join(wt(name), `specs/${name}.md`), `# ${title}\n\nStatus: ${status}\n${idea && `Idea: ${idea}\n`}Size: small\n`);
     writeFileSync(join(wt(name), `${name}.txt`), `${name} ${Math.random()}\n`);
     must(['save', name], wt(name));
   };
   // Built and merged with the real kit, the spec still saying "ready to merge" as it does today
-  const merge = (name) => { open(name, 'ready to merge'); must(['merge', name]); return git('rev-parse', 'HEAD'); };
+  const merge = (name, idea) => { open(name, 'ready to merge', undefined, idea); must(['merge', name]); return git('rev-parse', 'HEAD'); };
   const undo = (hash) => { git('revert', '-m', '1', '--no-edit', hash); return git('rev-parse', 'HEAD'); };
   const features = () => JSON.parse(must(['features', '--json'])).features;
   const state = (name) => features().find((f) => f.name === name)?.state;
@@ -98,6 +98,34 @@ test('a spec saved without a merge is unknown, never live; a note without a stat
   p.git('add', '-A');
   p.git('commit', '-q', '-m', 'by hand');
   assert.deepEqual(p.features().map((f) => [f.name, f.state]), [['by-hand', 'unknown']]);
+});
+
+// ----------------------------------------------------------------------- idea numbers ---
+
+test('a feature keeps the number of its idea: open, live, undone', () => {
+  const p = project();
+  const idea = () => p.features().map((f) => [f.state, f.idea, f.title]);
+  p.open('dark-mode', 'plan ready', 'Dark mode', 'W-17');
+  assert.deepEqual(idea(), [['waiting', 'W-17', 'Dark mode']]);
+  assert.match(p.must(['features']), /dark-mode \(Dark mode\) \[W-17\]/);
+  p.must(['merge', 'dark-mode']);
+  assert.deepEqual(idea(), [['live', 'W-17', 'Dark mode']]);
+  p.undo(p.git('rev-parse', 'HEAD'));
+  assert.deepEqual(idea(), [['undone', 'W-17', 'Dark mode']], 'its spec is gone from the project: read from its merge');
+});
+
+test('no idea without a number in the spec, and only a number counts', () => {
+  const p = project();
+  p.merge('plain');
+  p.merge('words', 'the one of last week');
+  p.merge('brackets', '[HO-3]');
+  p.merge('left-over', '<only when the request starts with an idea number, e.g. [W-17]: W-17. Otherwise leave this line out>');
+  assert.deepEqual(Object.fromEntries(p.features().map((f) => [f.name, f.idea])), { plain: undefined, words: undefined, brackets: 'HO-3', 'left-over': undefined });
+});
+
+test('Claude and Codex are told to write the number down', () => {
+  for (const file of ['claude/skills/feature/SKILL.md', 'codex/AGENTS.md']) assert.match(read(file), /`Idea: W-17`/, file);
+  assert.match(read('claude/skills/feature/spec-template.md'), /^Idea: /m);
 });
 
 // ------------------------------------------------------------------- open work copies ---

@@ -250,7 +250,7 @@ or maths in labels show as plain text.
 | `kit doctor` | checks that everything is installed and configured |
 | `kit version` | shows installed kit version |
 | `kit status` | lists work copies in progress (with their ports) |
-| `kit features [--all] [--json]` | where every feature stands: in progress, waiting for your yes, merged but to publish, live, undone. Read from git, not from the specs' `Status:` line |
+| `kit features [--all] [--json]` | where every feature stands: in progress, waiting for your yes, merged but to publish, live, undone. Read from git, not from the specs' `Status:` line. With the number of the idea it came from, when the request started with one (`/feature [W-17] ...`) |
 | `kit homelab-docs` | the session `/feature` tells when a change alters the homelab, or `none` (see `HOMELAB_DOCS_SESSION`) |
 | `kit published` | notes the current version as live: last line of your own deploy script, with `PUBLISH=manual` |
 | `kit ports` | the work copy's own ports (`KIT_PORT_BASE`) |

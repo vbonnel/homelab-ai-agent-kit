@@ -1,6 +1,7 @@
 # <Title in plain words>
 
 Status: planning
+Idea: <only when the request starts with an idea number, e.g. [W-17]: W-17. Otherwise leave this line out>
 Size: small | normal
 Database change: no | yes - <what changes, and how it is applied>
 New settings (.env keys): none | KEY_NAME - <what it is for>
