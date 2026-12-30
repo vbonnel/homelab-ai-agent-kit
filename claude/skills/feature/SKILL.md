@@ -244,6 +244,11 @@ spec and save it.
    - Exit 4 (tests fail) or 6 (docs error): EnterWorktree, fix it, save, retry.
    - Exit 7 (real project has unsaved changes): tell the owner and offer
      `kit save --main "..."`, then retry.
+   - Exit 11 (another merge is still running) or 12 (the project kept changing during the
+     tests): nothing was merged. Say so in one line, wait for the other session, retry.
+   - Exit 13 (merged, but `scripts/after-merge.sh` failed): the change is in the project but
+     the app may be old or down. Tell the owner first, read the error, check the app
+     (AGENTS.md, "How the app runs for real"), then offer the fix or the undo. Never say "live".
 5. After a successful merge:
    - Database change in the spec: explain it in one or two lines, then ask
      before applying it, following "Applying database changes" in AGENTS.md.

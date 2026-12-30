@@ -311,6 +311,16 @@ cmd_merge() {
   case "$(pwd -P)/" in "$(readlink -f "$wt")/"*) die "Leave the work copy first (ExitWorktree keep), then run kit merge from the real project.";; esac
   branch="$(git -C "$wt" symbolic-ref --short -q HEAD)" || die "Work copy is not on a branch."
   target="$(cat "$wt/.kit/target-branch" 2>/dev/null || git -C "$main" symbolic-ref --short HEAD)"
+
+  # One merge at a time per project. Descriptor 9 holds the lock until this command ends; what we
+  # start gets `9>&-`, so a program left running (a restarted app) never keeps it.
+  local lock; lock="$(git rev-parse --path-format=absolute --git-common-dir)/kit-merge.lock"
+  exec 9>"$lock" || die "Cannot write $lock."
+  if ! flock -n 9; then
+    say "Another feature of this project is being merged. Waiting for it to finish..."
+    flock -w "${KIT_MERGE_WAIT:-1800}" 9 || die "The other merge is still running. Nothing was merged: try again when it is done." 11
+    [ -d "$wt" ] || die "The work copy '$name' is gone: it was merged or thrown away meanwhile. See: kit status"
+  fi
   [ "$(git -C "$main" symbolic-ref --short -q HEAD)" = "$target" ] || die "The real project is not on branch '$target' anymore. Ask Claude to check." 8
 
   say "1/6 Checking the work copy is fully saved..."
@@ -319,32 +329,46 @@ cmd_merge() {
   local dirty; dirty="$(tracked_changes "$main")"
   [ -z "$dirty" ] || { printf '%s\n' "$dirty" >&2; die "The real project has changes not saved in git (listed above). Save them first: kit save --main \"...\"" 7; }
 
-  say "3/6 Bringing in the latest version of the real project..."
-  if [ "$(git -C "$wt" rev-list --count "HEAD..$target")" != "0" ]; then
-    if ! git -C "$wt" merge -q --no-edit "$target" >/dev/null 2>&1; then
-      local files; files="$(git -C "$wt" diff --name-only --diff-filter=U)"
-      git -C "$wt" merge --abort 2>/dev/null
-      die "OVERLAP: the real project changed the same places as this feature:
+  # What goes live is exactly what was tested: when the real project (or the work copy) got a new
+  # version while the tests ran, bring it in and test again.
+  local base tested try=0
+  while :; do
+    try=$((try + 1))
+    say "3/6 Bringing in the latest version of the real project..."
+    base="$(git -C "$main" rev-parse "$target")"
+    if [ "$(git -C "$wt" rev-list --count "HEAD..$base")" != "0" ]; then
+      if ! git -C "$wt" merge -q -m "Merge branch '$target' into $branch" "$base" >/dev/null 2>&1 9>&-; then
+        local files; files="$(git -C "$wt" diff --name-only --diff-filter=U)"
+        git -C "$wt" merge --abort 2>/dev/null
+        die "OVERLAP: the real project changed the same places as this feature:
 $(printf '%s\n' "$files" | sed 's/^/    /')
 Nothing was merged. Claude must update the work copy with the latest project first." 3
+      fi
     fi
-  fi
 
-  say "4/6 Running the tests in the work copy..."
-  ( cd "$wt" && cmd_test ) || die "Tests failed - nothing was merged." 4
+    say "4/6 Running the tests in the work copy..."
+    tested="$(git -C "$wt" rev-parse HEAD)"
+    ( cd "$wt" && cmd_test ) 9>&- || die "Tests failed - nothing was merged." 4
 
-  load_project_conf "$wt"
-  if [ -f "$wt/$DOCS_DIR/package.json" ] && [ -d "$main/$DOCS_DIR/node_modules" ]; then
-    say "    Checking the docs website still builds..."
-    [ -e "$wt/$DOCS_DIR/node_modules" ] || { ln -s "$main/$DOCS_DIR/node_modules" "$wt/$DOCS_DIR/node_modules"; exclude_add "/$DOCS_DIR/node_modules"; }
-    docs_deps "$wt/$DOCS_DIR" || die "npm install failed in the work copy's $DOCS_DIR/ - nothing was merged." 6
-    ( cd "$wt/$DOCS_DIR" && ASTRO_TELEMETRY_DISABLED=1 npx --no-install astro build > "$wt/.kit/docs-build.txt" 2>&1 ) \
-      || { tail -n 30 "$wt/.kit/docs-build.txt" >&2; die "The docs have an error (above) - nothing was merged." 6; }
-    rm -rf "$wt/$DOCS_DIR/dist"
-  fi
+    load_project_conf "$wt"
+    if [ -f "$wt/$DOCS_DIR/package.json" ] && [ -d "$main/$DOCS_DIR/node_modules" ]; then
+      say "    Checking the docs website still builds..."
+      [ -e "$wt/$DOCS_DIR/node_modules" ] || { ln -s "$main/$DOCS_DIR/node_modules" "$wt/$DOCS_DIR/node_modules"; exclude_add "/$DOCS_DIR/node_modules"; }
+      docs_deps "$wt/$DOCS_DIR" 9>&- || die "npm install failed in the work copy's $DOCS_DIR/ - nothing was merged." 6
+      ( cd "$wt/$DOCS_DIR" && ASTRO_TELEMETRY_DISABLED=1 npx --no-install astro build > "$wt/.kit/docs-build.txt" 2>&1 ) 9>&- \
+        || { tail -n 30 "$wt/.kit/docs-build.txt" >&2; die "The docs have an error (above) - nothing was merged." 6; }
+      rm -rf "$wt/$DOCS_DIR/dist"
+    fi
+
+    [ "$(git -C "$main" rev-parse "$target")" = "$base" ] && [ "$(git -C "$wt" rev-parse HEAD)" = "$tested" ] && break
+    [ "$try" -lt 3 ] || die "The project changed while the tests ran, 3 times in a row. Nothing was merged: another session is saving in it. Try again when it is done." 12
+    say "    The project changed while the tests ran: testing again with the latest version."
+  done
+  dirty="$(tracked_changes "$main")"
+  [ -z "$dirty" ] || { printf '%s\n' "$dirty" >&2; die "The real project got unsaved changes while the tests ran (listed above). Nothing was merged. Save them first: kit save --main \"...\"" 7; }
 
   say "5/6 Merging into the real project..."
-  if ! git -C "$main" merge -q --no-ff -m "Feature: $name" "$branch" >/dev/null 2>"$wt/.kit/merge-error.txt"; then
+  if ! git -C "$main" merge -q --no-ff -m "Feature: $name" "$tested" >/dev/null 2>"$wt/.kit/merge-error.txt" 9>&-; then
     git -C "$main" merge --abort 2>/dev/null
     cat "$wt/.kit/merge-error.txt" >&2
     die "Merge failed (see above). Nothing changed in the real project." 5
@@ -354,11 +378,12 @@ Nothing was merged. Claude must update the work copy with the latest project fir
   say "6/6 Finishing up..."
   load_project_conf "$main"
   if [ -f "$main/$DOCS_DIR/package.json" ]; then
-    ( cd "$main" && cmd_docs_build ) >/dev/null 2>&1 && ok "Docs website updated" || warn "Docs website could not be rebuilt (the old version stays online). Run: kit docs build"
+    ( cd "$main" && cmd_docs_build ) >/dev/null 2>&1 9>&- && ok "Docs website updated" || warn "Docs website could not be rebuilt (the old version stays online). Run: kit docs build"
   fi
+  local after=0
   if [ -x "$main/scripts/after-merge.sh" ]; then
     say "    Running scripts/after-merge.sh ..."
-    ( cd "$main" && ./scripts/after-merge.sh ) || warn "scripts/after-merge.sh reported a problem (see above)."
+    ( cd "$main" && ./scripts/after-merge.sh ) 9>&- || after=$?
   fi
   keep_runs "$main" "$wt" "$name"
   review_drop "$main" "$name"
@@ -369,9 +394,15 @@ Nothing was merged. Claude must update the work copy with the latest project fir
   git -C "$main" branch -q -d "$branch" 2>/dev/null || true
 
   say ""
-  say "MERGED: '$name' is now in the real project (version $hash)."
+  if [ "$after" = 0 ]; then
+    say "MERGED: '$name' is now in the real project (version $hash)."
+  else
+    say "MERGED, BUT NOT LIVE: '$name' is in the real project (version $hash), but scripts/after-merge.sh failed (code $after, see above)."
+    say "The app may still run the old version, or not run at all: check it now."
+  fi
   [ -f "$main/.kit/runs/$name/usage.tsv" ] && say "Runs (logs in .kit/runs/$name/):" && sed 's/^/    /' "$main/.kit/runs/$name/usage.tsv"
   say "UNDO: ask Claude \"undo the last feature\" (it will run: git revert -m 1 $hash)"
+  [ "$after" = 0 ] || exit 13
 }
 
 # ----------------------------------------------------------------- review ---

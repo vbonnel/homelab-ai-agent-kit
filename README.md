@@ -136,6 +136,10 @@ What happens:
 | Check | `/code-review`, screenshots | independent review in a fresh context, fixes; desktop and phone screenshots; every acceptance check ticked with its proof |
 | Merge | You | the **Changes waiting** page and "Try this" steps, then the yes/no prompt; yes = merges into the real project |
 
+One merge at a time per project: a second one waits (30 minutes at most), then is tested on top of the
+first. When the project changes while the tests run, they run again. If the restart after a merge
+(`scripts/after-merge.sh`) fails, the merge says **MERGED, BUT NOT LIVE**.
+
 To undo a merged feature, just say: **"undo the last feature"**.
 
 ### What each change goes through
