@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { readFindings, share, verdict } from '../lib/pass-report.mjs';
+import { passLines, readFindings, share, verdict } from '../lib/pass-report.mjs';
 import { helperName, measure } from '../lib/tokens.mjs';
 import { project as anyProject } from './helpers/iterate-project.mjs';
 
@@ -190,6 +190,7 @@ test('the words of a verdict, and how a line is read', () => {
   const f = (weight, outcome, by = ['qa']) => ({ weight, outcome, by, what: 'x', proof: 'y' });
   assert.match(verdict({ findings: [f('significant', 'fixed'), f('significant', 'left')], remaining: 1 }), /1 significant problem repaired.*; 1 significant problem still there/);
   assert.match(verdict({ findings: [f('minor', 'left')] }), /Nothing to fix/);
+  assert.match(passLines({ state: 'done', findings: [f('minor', 'fixed')], reviewers: ['qa'] }, null, null).join(), /By reviewer: qa found 1,/, 'one reviewer: nobody else to compare with');
   assert.deepEqual(share([f('minor', 'fixed', ['qa', 'code']), f('significant', 'fixed'), f('minor', 'wrong')], 'qa'), { found: 2, alone: 1, significantAlone: 1, wrong: 1 });
   const { findings, problems } = readFindings('text\n* **P1** | Minor | Fixed | qa and tests | a | b | test "c" |\n- P12 | minor | fixed | qa | x | y', 1);
   assert.deepEqual([findings, problems], [[{ weight: 'minor', outcome: 'fixed', by: ['qa', 'tests'], what: 'a | b', proof: 'test "c"' }], []]);

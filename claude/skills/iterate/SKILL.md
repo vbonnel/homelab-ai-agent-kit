@@ -26,7 +26,8 @@ Before pass 1: the feature is complete, docs included, all is saved, `kit test` 
    a screen: take the screenshots now (/feature Step 5, 3), the reviewers get them.
 2. **Fresh reviewers**, in parallel, each in its own context. Never your own opinion of your own work.
    - Always: the code review of /feature Step 5, and `kit-qa-reviewer` on the result: does it do what the
-     owner asked, and is each acceptance check true?
+     owner asked, and is each acceptance check true? At level `low` the code review runs inside your own
+     conversation, so it is not a fresh look: then ask `kit-qa-reviewer` to look for bugs in CHANGES too.
    - `kit-product-reviewer` when something visible changes. `kit-architect-reviewer` only when something that
      other code or stored data relies on changes: a data format, an API, a shared function.
      `kit-security-reviewer` when /feature Step 5 calls for it.
