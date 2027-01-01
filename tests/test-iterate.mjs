@@ -120,7 +120,8 @@ test('a pass that breaks the tests is undone alone: the earlier work and the not
   writeFileSync(join(p.wt('search'), 'not-saved.txt'), 'x\n');
   assert.notEqual(p.kit(['test'], 'search').status, 0);
   p.no(['iterate', 'end', '--reviewers', 'code,qa', '--fixed', '1', '--remaining', '0'], 'search', /last kit test failed|unsaved/);
-  const out = p.must(['iterate', 'undo', '--remaining', '0', 'only a detail, its repair broke the tests'], 'search');
+  p.no(['iterate', 'undo', '--remaining', '0'], 'search', /no review by code, qa/); // undone is not a way around the review
+  const out = p.must(['iterate', 'undo', '--reviewers', 'code,qa', '--remaining', '0', 'only a detail, its repair broke the tests'], 'search');
   const at = (f) => join(p.wt('search'), f);
   assert.deepEqual([existsSync(at('broken')), existsSync(at('not-saved.txt')), readFileSync(at('app.txt'), 'utf8'), existsSync(at('search.txt'))], [false, false, 'hello\n', true]);
   assert.match(readFileSync(at('specs/search.md'), 'utf8'), /the repair failed/);
@@ -129,6 +130,35 @@ test('a pass that breaks the tests is undone alone: the earlier work and the not
   p.no(['iterate', 'approve'], 'search', /the last kit test failed/);
   p.must(['test'], 'search'); p.must(['iterate', 'approve'], 'search'); p.must(['merge', 'search']);
   assert.ok(existsSync(join(p.P, 'other.txt')), 'the work of the other session is not taken back by the merge');
+});
+
+test('the owner changes the request after a clean pass, or answers a blocker then: one focused pass', () => {
+  const p = project();
+  p.built('search'); p.pass('search', 1);
+  p.change('search', 'asked.txt'); p.must(['test'], 'search');
+  p.no(['iterate', 'approve'], 'search', /asked by the owner: kit iterate answered/);
+  p.must(['iterate', 'answered', 'also search the notes'], 'search');
+  p.no(['iterate', 'approve'], 'search', /no review pass yet/);
+  p.pass('search', 1, { by: 'qa' });
+  p.must(['iterate', 'block', 'the address of the printer'], 'search');
+  p.spec('search'); p.must(['save', 'answered: no change needed'], 'search');
+  p.must(['iterate', 'approve'], 'search'); p.must(['merge', 'search']);
+  assert.equal(p.record('search').rounds.length, 0);
+});
+
+test('something significant is left: not one more pass on the agent\'s word that the owner spoke', () => {
+  const p = project();
+  p.built('search'); p.pass('search', 1, { remaining: 1 });
+  p.no(['iterate', 'answered', 'go on'], 'search', /a pass is left/);
+  p.pass('search', 2, { remaining: 1 });
+  p.no(['iterate', 'answered', 'go on'], 'search', /the owner was not told/);
+});
+
+test('blocked before the plan is written: shown with the reason all the same', () => {
+  const p = project();
+  p.must(['start', 'search']);
+  p.must(['iterate', 'block', 'which list?'], 'search');
+  assert.equal(p.feature('search').blocked, 'which list?');
 });
 
 // ----------------------------------------------------------------------------- approval ---

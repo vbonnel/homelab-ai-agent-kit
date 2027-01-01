@@ -21,7 +21,8 @@ the next step: start there in a resumed session.
 Before pass 1: the feature is complete, docs included, all is saved, `kit test` passes.
 
 1. `kit iterate begin 1`. It notes the version to come back to and writes two files for the reviewers:
-   `BRIEF:` (the request, the acceptance checks, the last test run) and `CHANGES:`.
+   `BRIEF:` (the request, the acceptance checks, the last test run) and `CHANGES:`. The change shows on a
+   screen: take the screenshots now (/feature Step 5, 3), the reviewers get them.
 2. **Fresh reviewers**, in parallel, each in its own context. Never your own opinion of your own work.
    - Always: the code review of /feature Step 5, and `kit-qa-reviewer` on the result: does it do what the
      owner asked, and is each acceptance check true?
@@ -41,8 +42,8 @@ Before pass 1: the feature is complete, docs included, all is saved, `kit test` 
 5. `kit iterate end --reviewers code,qa,... --fixed <n> --remaining <significant ones left> "<the main fix>"`.
    Name only reviewers that really ran.
 
-**The fixes break the tests** and repairing them fails: `kit iterate undo --remaining <n> "<why>"` takes
-back this pass alone, then `kit test`.
+**The fixes break the tests** and repairing them fails: `kit iterate undo --reviewers ... --remaining <n> "<why>"`
+takes back this pass alone, then `kit test`.
 
 **Pass 2, only when something significant remains**: `kit iterate begin 2`. One fresh reviewer, of the kind
 that fits what remains: BRIEF tells it to judge by itself before it reads the earlier conclusions. Fix, test,
@@ -57,14 +58,15 @@ a fact nobody wrote down and no default fits, a significant issue left after the
 1. `kit iterate block "<the one thing that is missing>"`: nothing is merged, the work copy stays.
 2. Alert the phone, then the five parts of the handover (/feature Step 6); the first part says exactly
    what you need and why.
-3. The owner answers: set `Status:` back to the step you are at and go on. No pass left:
-   `kit iterate answered "<what they said>"` gives one focused pass for it.
+3. The owner answers: set `Status:` back to the step you are at and go on. Their answer changes the
+   feature and the passes are over: `kit iterate answered "<what they said>"` gives one focused pass for it.
 
 ## Feedback
 The owner tried the feature and wants something better. One answer is one round, whatever it lists.
 1. **Merged already** (the usual case): `kit start --feedback <name of the feature>`, from the real project.
    It makes `<name>-2` (then `-3`), linked to the feature and its idea, and counts the round once.
-   EnterWorktree. Not merged: work in its own work copy, and skip this step.
+   EnterWorktree. Not merged (it is blocked, or they changed their mind): stay in its own work copy,
+   `kit iterate answered "<what they said>"` when the passes are over, and go on with 3.
    A question, or "undo it", is not feedback: answer, or follow "Undo" in /feature.
 2. Write its spec as a small change: `## Request` has the owner's words; right under `Status:` the lines
    `Improves: <name>` and, when there is one, `Idea: <number>`. Acceptance checks: one per thing asked.

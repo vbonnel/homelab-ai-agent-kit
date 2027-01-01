@@ -2,7 +2,7 @@
 // handover, the owner's feedback, the numbers; and the rules and permissions that go with it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -58,7 +58,50 @@ test('the project never stops changing (exit 12): the approval holds for the nex
   assert.equal(p.merges().length, 1);
 });
 
+test('unsaved changes in the project after it was brought in (exit 7): blocked, then merged without a new review', () => {
+  const p = project({ testSh: 'echo run >> "$RUNS"; [ "$(wc -l < "$RUNS")" -ne 2 ] || echo draft >> "$REAL/app.txt"' });
+  p.approved('search');
+  p.onMain('other.txt', 'x\n');
+  assert.equal(p.no(['merge', 'search'], undefined, /unsaved changes/).status, 7);
+  p.must(['iterate', 'block', 'app.txt has unsaved changes'], 'search');
+  assert.equal(p.no(['merge', 'search'], undefined, /unsaved|no approval/).status, 14);
+  p.must(['save', '--main', 'my draft']);
+  p.spec('search'); p.must(['save', 'the draft is saved'], 'search');
+  p.must(['test'], 'search'); p.must(['iterate', 'approve'], 'search'); p.must(['merge', 'search']);
+  assert.equal(readFileSync(join(p.P, 'app.txt'), 'utf8'), 'hello\ndraft\n');
+});
+
+test('two approved merges at the same time: one waits for the other, both are merged', async () => {
+  const p = project({ testSh: 'sleep 0.5' });
+  p.approved('search'); p.approved('other');
+  const run = (name) => new Promise((ok) => spawn('bash', [KIT, 'merge', name], { cwd: p.P, env: p.env, stdio: 'ignore' }).on('exit', ok));
+  assert.deepEqual(await Promise.all([run('search'), run('other')]), [0, 0]);
+  assert.deepEqual(p.merges().sort(), ['Feature: other', 'Feature: search']);
+});
+
+test('the other merge takes too long (exit 11): nothing is merged, the approval holds', async () => {
+  const p = project();
+  p.approved('search');
+  const holder = spawn('flock', [join(p.P, '.git/kit-merge.lock'), 'sh', '-c', 'echo held; exec sleep 30'], { stdio: ['ignore', 'pipe', 'ignore'], detached: true });
+  try {
+    await new Promise((ok) => holder.stdout.once('data', ok));
+    p.env.KIT_MERGE_WAIT = '1';
+    assert.equal(p.no(['merge', 'search'], undefined, /still running/).status, 11);
+  } finally { process.kill(-holder.pid); }
+  p.must(['merge', 'search']);
+});
+
 // ----------------------------------------------------------------------------- resuming ---
+
+test('a session cut between the merge and the handover: kit status says what is left', () => {
+  const p = project();
+  p.merged('search');
+  assert.match(p.must(['status']), /- search\n +merged, not handed over yet/);
+  assert.match(p.must(['features']), /search.* - live result not checked yet/);
+  p.must(['iterate', 'handover', 'search', '--live', 'ok', 'seen']);
+  assert.doesNotMatch(p.must(['status']), /not handed over/);
+  assert.doesNotMatch(p.must(['features']), /not checked/);
+});
 
 test('a session that resumes after the merge does not merge twice; an undone merge is not "already merged"', () => {
   const p = project();
@@ -110,6 +153,29 @@ test('a failed restart is never live: said at the merge, in kit features, until 
   assert.match(p.must(['iterate', 'handover', 'search', '--live', 'failed', 'the service does not start']), /NOT WORKING LIVE: the service does not start/);
   assert.match(p.feature('search').blocked, /the service does not start/);
   p.must(['iterate', 'handover', 'search', '--live', 'ok', 'restarted by hand, the page answers']);
+  assert.equal(p.feature('search').state, 'live');
+});
+
+test('a repair makes the first version right too, and is not a round of the owner', () => {
+  const p = project();
+  p.afterMerge('test -e repair.txt');
+  p.approved('search'); p.kit(['merge', 'search']);
+  p.must(['iterate', 'handover', 'search', '--live', 'failed', 'does not start']);
+  const copy = p.must(['start', '--feedback', 'search']).match(/WORKCOPY: .*\/(.*)/)[1];
+  p.spec(copy); p.change(copy, 'repair.txt'); p.must(['test'], copy); p.pass(copy, 1, { by: 'qa' }); p.must(['iterate', 'approve'], copy); p.must(['merge', copy]);
+  assert.match(p.must(['iterate', 'handover', copy, '--live', 'ok', 'it starts']), /Repaired: search/);
+  assert.deepEqual([p.feature('search').state, p.feature(copy).state], ['live', 'live']);
+  assert.equal(JSON.parse(p.must(['iterate', 'stats', '--json'])).after.withoutRevision, 1);
+  p.must(['start', '--feedback', 'search']);
+  assert.equal(JSON.parse(p.must(['iterate', 'stats', '--json'])).after.averageRounds, 1);
+});
+
+test('a restart that is the owner\'s: "to publish" until it is checked', () => {
+  const p = project();
+  p.merged('search');
+  p.must(['iterate', 'handover', 'search', '--live', 'to-publish', 'the owner restarts it']);
+  assert.equal(p.feature('search').state, 'to-publish');
+  p.must(['iterate', 'handover', 'search', '--live', 'ok', 'restarted, the box is there']);
   assert.equal(p.feature('search').state, 'live');
 });
 
@@ -233,7 +299,7 @@ test('the skills leave every routine decision to the agent', () => {
   const places = parts.map((h) => feature.indexOf(`**${h}**`));
   assert.ok(places.every((at, i) => at > 0 && at > (places[i - 1] ?? 0)), `in this order: ${places}`);
   for (const w of ['never a third pass', 'kit start --feedback', 'Only the owner says that a feature is done']) assert.ok(iterate.includes(w), w);
-  for (const w of ['go-ahead', 'skills/iterate/SKILL.md', 'kit iterate block', 'merge-anyway']) assert.ok(codex.includes(w), w);
+  for (const w of ['`code` (the', '`security` (the', 'no fresh reviewer could run here', 'go-ahead', 'skills/iterate/SKILL.md', 'kit iterate block', 'merge-anyway']) assert.ok(codex.includes(w), w);
   for (const h of ['## Request', '## Undo', '## Handover', 'Plan approved:', 'Permission:']) assert.ok(read('claude/skills/feature/spec-template.md').includes(h), h);
   for (const w of ['kit iterate', 'kit merge-anyway', 'kit start --feedback']) {
     assert.ok(spawnSync('bash', [KIT, 'help'], { encoding: 'utf8' }).stdout.includes(w), `help: ${w}`);

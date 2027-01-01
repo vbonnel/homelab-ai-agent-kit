@@ -166,10 +166,14 @@ skill `iterate` says what to do. `kit iterate help` lists its commands.
   package, a push, a deployment, a password. The agent asks for that one thing and the work shows as **Blocked**
   (`kit iterate block`). To merge something it refuses, say so: `kit merge-anyway <name>` asks you first.
 - **Feedback.** Answer in the conversation with what to improve. `kit start --feedback <name>` makes `<name>-2`,
-  linked to the feature and its idea; it gets one focused pass and is merged the same way.
+  linked to the feature and its idea; it gets one focused pass and is merged the same way. What you change
+  before the merge gets one focused pass too (`kit iterate answered`).
 - **Handover.** Always the same five parts: decisions you need to make, how to try it, what was built, what each
   pass improved, open issues and suggestions. A project published by a separate step says "Merged, to publish".
-- **Numbers.** `kit iterate stats`: how many times you asked for a change per feature (one answer = one round),
+- **Cut short.** A session that ended between the merge and the handover: `kit status` names the feature, and
+  `/feature continue` finishes it. `kit features` says when a live result was not checked yet.
+- **Numbers.** `kit iterate stats`: how many times you asked for a change per feature (one answer = one round; the
+  repair of a result that did not work live is not one),
   the share without any, passes, blockers, merges. Features from before have no record: unknown.
   Records: `.kit/iterate/<name>.json` in the project, never in git: dates, counts, versions, short notes.
 

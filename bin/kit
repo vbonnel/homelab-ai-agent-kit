@@ -204,6 +204,7 @@ cmd_status() {
     esac
   done < <(git -C "$main" worktree list --porcelain)
   [ $found -eq 1 ] || say "No work copies in progress."
+  iterate pending 2>/dev/null || true   # merged, but the session ended before the handover
 }
 
 # ------------------------------------------------------------------- save ---

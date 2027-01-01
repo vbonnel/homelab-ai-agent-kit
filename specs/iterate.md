@@ -1,6 +1,6 @@
 # The agent approves, reviews in passes, merges; the owner only tries the result
 
-Status: review pass 1
+Status: building
 Plan approved: by the agent, 2027-01-01 (as the brief asks)
 Size: normal
 Database change: no
