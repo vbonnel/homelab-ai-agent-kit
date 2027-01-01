@@ -2,10 +2,16 @@
 
 Status: planning
 Idea: <only when the request starts with an idea number, e.g. [W-17]: W-17. Otherwise leave this line out>
+Improves: <only for feedback on a finished feature: its name. Otherwise leave this line out>
+Plan approved: <by the agent, date>
 Size: small | normal
 Database change: no | yes - <what changes, and how it is applied>
 New settings (.env keys): none | KEY_NAME - <what it is for>
+Permission: none needed | <what the owner allowed, in their words, and when: only for what AGENTS.md keeps for them>
 Restart needed after merge: no | yes - <which service>
+
+## Request
+<The owner's words, unchanged. No secret; in a public repository, no private name or address.>
 
 ## Goal
 <What the owner wants, in 1-3 sentences. What will be different afterwards.>
@@ -14,8 +20,8 @@ Restart needed after merge: no | yes - <which service>
 <What is explicitly out of scope, to avoid over-building.>
 
 ## Assumptions
-<Normal size only. What you decided that the request didn't say (1-5 lines), and the owner's
-answers to the team check's questions.>
+<Normal size only. What you decided that the request didn't say (1-5 lines), and what you chose
+for the team check's DECISION lines.>
 
 ## Current situation
 <Normal size only. The relevant files and how they work today.>
@@ -41,8 +47,8 @@ should see. Marked (auto: <test name>) when a test also does it.>
 1. <Open ..., do ..., you should see ...>
 
 ## Acceptance checks
-<Each one ticked only with its proof next to it: a test name, a command and its result, or a
-screenshot file.>
+<One for each thing asked. Ticked only with its proof next to it (a test name, a command and its
+result, or a screenshot file): "- [x] running X with Y gives Z. proof: test 'x with y'".>
 - [ ] <Something checkable: "running X with Y gives Z">
 - [ ] `scripts/test.sh` passes
 
@@ -50,8 +56,16 @@ screenshot file.>
 <Normal size only, after the reviewers: what changed because of whom, in 2-6 lines.>
 
 ## Review
-<At the final check: code review (and security review) findings fixed / not fixed (why);
+<At the final check, per pass: who reviewed, each confirmed finding, fixed or not (why), its proof;
 follow-ups added to specs/backlog.md.>
+
+## Undo
+<The way back: `git revert -m 1 <merge>`, and what else: data to recover, a service to restart.>
+
+## Handover
+<Before the merge. The five parts for the owner: Decisions I need to make / How to try it / What was
+built / What each pass improved / Open issues and suggestions. Not the merge's own result: the kit
+adds it to the evidence page.>
 
 ## Homelab docs
 <Only when `kit homelab-docs` names a session: `none` (most changes), or the message to send after

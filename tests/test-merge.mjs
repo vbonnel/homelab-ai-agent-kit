@@ -54,7 +54,7 @@ test('two merges at the same time: the second is tested on top of the first', as
   // Each one passes alone; together they are broken
   const p = project('sleep 1; ! { [ -f a.txt ] && [ -f b.txt ]; }');
   p.feature('one', 'a.txt'); p.feature('two', 'b.txt');
-  const m = await Promise.all([p.kitAsync(['merge', 'one']), p.kitAsync(['merge', 'two'])]);
+  const m = await Promise.all([p.kitAsync(['merge-anyway', 'one']), p.kitAsync(['merge-anyway', 'two'])]);
   assert.deepEqual(m.map((x) => x.status).sort(), [0, 4], m.map(all).join('\n----\n'));
   assert.equal(p.git('log', '--format=%s', '--grep=^Feature: ').trim().split('\n').length, 1);
   assert.match(m.map(all).join('\n'), /being merged/);
@@ -63,7 +63,7 @@ test('two merges at the same time: the second is tested on top of the first', as
 test('the real project changes while the tests run: tested again, then merged', () => {
   const p = project(`if [ "$(wc -l < "$RUNS")" = 1 ]; then ${MOVE}; fi`, { ports: '33000' });
   p.feature('one', 'a.txt');
-  const m = p.kit(['merge', 'one']);
+  const m = p.kit(['merge-anyway', 'one']);
   assert.equal(m.status, 0, all(m));
   assert.equal(p.runs(), 2);
   assert.match(all(m), /changed while the tests ran/);
@@ -73,7 +73,7 @@ test('the real project changes while the tests run: tested again, then merged', 
 test('the real project never stops changing: nothing is merged, the work copy stays', () => {
   const p = project(MOVE, { ports: '34000' });
   p.feature('one', 'a.txt');
-  const m = p.kit(['merge', 'one']);
+  const m = p.kit(['merge-anyway', 'one']);
   assert.equal(m.status, 12, all(m));
   assert.equal(p.runs(), 3);
   assert.equal(existsSync(join(p.P, 'a.txt')), false);
@@ -83,7 +83,7 @@ test('the real project never stops changing: nothing is merged, the work copy st
 test('unsaved changes that appear during the tests stop the merge', () => {
   const p = project('echo edited >> "$REAL/app.txt"', { ports: '35000' });
   p.feature('one', 'a.txt');
-  const m = p.kit(['merge', 'one']);
+  const m = p.kit(['merge-anyway', 'one']);
   assert.equal(m.status, 7, all(m));
   assert.equal(existsSync(join(p.P, 'a.txt')), false);
 });
@@ -94,7 +94,7 @@ test('another merge takes too long: exit 11, nothing merged', async () => {
   const holder = spawn('flock', [p.lock, 'sh', '-c', 'echo held; exec sleep 30'], { stdio: ['ignore', 'pipe', 'ignore'], detached: true });
   await new Promise((ok) => holder.stdout.once('data', ok));
   try {
-    const m = p.kit(['merge', 'one']);
+    const m = p.kit(['merge-anyway', 'one']);
     assert.equal(m.status, 11, all(m));
     assert.equal(p.runs(), 0);
     assert.ok(existsSync(p.wt('one')));
@@ -105,7 +105,7 @@ test('scripts/after-merge.sh fails: merged, but said not live (exit 13), with th
   const p = project('true', { ports: '37000' });
   p.afterMerge('echo "restart failed"; exit 5');
   p.feature('one', 'a.txt');
-  const m = p.kit(['merge', 'one']);
+  const m = p.kit(['merge-anyway', 'one']);
   assert.equal(m.status, 13, all(m));
   assert.match(m.stdout, /MERGED, BUT NOT LIVE: 'one'/);
   assert.match(m.stdout, /UNDO: /);
@@ -117,7 +117,7 @@ test('a program left running by after-merge.sh does not keep the lock', () => {
   const p = project('true', { ports: '38000' });
   p.afterMerge('sleep 20 >/dev/null 2>&1 & echo $! > "$RUNS.pid"');
   p.feature('one', 'a.txt');
-  const m = p.kit(['merge', 'one']);
+  const m = p.kit(['merge-anyway', 'one']);
   try {
     assert.equal(m.status, 0, all(m));
     assert.match(m.stdout, /MERGED: 'one'/);

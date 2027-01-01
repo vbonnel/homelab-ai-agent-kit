@@ -29,7 +29,7 @@ SUDO=""; [ "$(id -u)" -ne 0 ] && SUDO="sudo"
 # ------------------------------------------------------------- uninstall ---
 if [ $UNINSTALL -eq 1 ]; then
   step "Removing the agent kit"
-  for s in feature init-project consult illustration; do
+  for s in feature iterate init-project consult illustration; do
     [ -L "$CLAUDE_DIR/skills/$s" ] && rm "$CLAUDE_DIR/skills/$s" && ok "removed skill /$s"
   done
   for f in "$CLAUDE_DIR"/agents/*.md; do
@@ -50,6 +50,9 @@ if [ $UNINSTALL -eq 1 ]; then
   fi
   if [ -L "$CODEX_DIR/AGENTS.md" ]; then
     rm "$CODEX_DIR/AGENTS.md" && ok "removed Codex global rules link (~/.codex/AGENTS.md)"
+  fi
+  if head -n 1 "$CODEX_DIR/rules/agent-kit.rules" 2>/dev/null | grep -q '^# agent-kit: managed file'; then
+    rm "$CODEX_DIR/rules/agent-kit.rules" && ok "removed Codex rule for kit merge (~/.codex/rules/agent-kit.rules)"
   fi
   if [ -f "$CLAUDE_DIR/CLAUDE.md" ]; then
     grep -vxF "$IMPORT_LINE" "$CLAUDE_DIR/CLAUDE.md" > "$CLAUDE_DIR/CLAUDE.md.tmp" && mv "$CLAUDE_DIR/CLAUDE.md.tmp" "$CLAUDE_DIR/CLAUDE.md"
@@ -135,7 +138,7 @@ fi
 # ----------------------------------------------- 6. claude & codex config -
 step "6/7 Claude Code & Codex setup: skills, rules, permissions, delegation"
 mkdir -p "$CLAUDE_DIR/skills" "$CODEX_DIR" "$CONF_DIR"
-for s in feature init-project consult illustration; do
+for s in feature iterate init-project consult illustration; do
   target="$CLAUDE_DIR/skills/$s"
   if [ -e "$target" ] && [ ! -L "$target" ]; then mv "$target" "$target.bak-$(date +%s)"; warn "moved your old '$s' skill aside"; fi
   ln -sfn "$KIT_DIR/claude/skills/$s" "$target" && ok "skill /$s"
@@ -159,9 +162,18 @@ if [ ! -e "$CODEX_DIR/AGENTS.md" ] || [ -L "$CODEX_DIR/AGENTS.md" ]; then
 else
   ok "kept custom ~/.codex/AGENTS.md"
 fi
+# A copy, not a link: Codex reads only plain files in its rules folder
+codex_rules="$CODEX_DIR/rules/agent-kit.rules"
+if [ -e "$codex_rules" ] && ! head -n 1 "$codex_rules" | grep -q '^# agent-kit: managed file'; then
+  warn "kept your own $codex_rules: Codex may still ask at kit merge"
+else
+  mkdir -p "$CODEX_DIR/rules" && cp "$KIT_DIR/codex/agent-kit.rules" "$codex_rules" && ok "Codex may run kit merge (~/.codex/rules/agent-kit.rules)" || fail "could not write $codex_rules"
+fi
 if command -v node >/dev/null; then
   node "$KIT_DIR/lib/merge-settings.mjs" "$KIT_DIR/claude/settings.json" "$CLAUDE_DIR/settings.json" >/dev/null \
     && ok "permissions merged into ~/.claude/settings.json (backup: settings.json.bak-agent-kit)" || fail "could not merge settings"
+  asking="$(node "$KIT_DIR/lib/merge-settings.mjs" --conflicts "$KIT_DIR/claude/settings.json" "$CLAUDE_DIR/settings.json" /etc/claude-code/managed-settings.json)"
+  [ -z "$asking" ] || { warn "features are not merged automatically here: these rules of yours come first (kept as they are):"; echo "$asking"; }
 else fail "node missing: cannot merge settings"; fi
 
 if [ ! -f "$CONF_DIR/config" ]; then

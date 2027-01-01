@@ -74,9 +74,8 @@ test('/feature: most changes send nothing; a message is written before the merge
   const step4 = s.slice(s.indexOf('## Step 4'), s.indexOf('## Step 5'));
   const step6 = s.slice(s.indexOf('## Step 6'), s.indexOf('## Undo'));
   for (const w of ['`kit homelab-docs`', '`## Homelab docs`', 'That is most changes', '`Homelab docs update.`', 'port', 'backup', 'never a password']) assert.ok(step4.includes(w), `step 4: ${w}`);
-  for (const w of ['After the merge I tell the homelab docs', '`ListAgents`', 'select:SendMessage', 'offline', 'send it once', 'code block', "don't answer it"]) assert.ok(step6.includes(w), `step 6: ${w}`);
-  assert.ok(step6.indexOf('After the merge I tell') < step6.indexOf('Run `kit merge <name>`'), 'the owner reads it before saying yes');
-  assert.ok(step6.indexOf('Run `kit merge <name>`') < step6.indexOf('select:SendMessage'), 'sent only after the merge');
+  for (const w of ['Your decision to merge covers it', '`ListAgents`', 'select:SendMessage', 'offline', 'send it once', 'code block', "don't answer it"]) assert.ok(step6.includes(w), `step 6: ${w}`);
+  assert.ok(step6.includes('run `kit merge <name>`') && step6.indexOf('run `kit merge <name>`') < step6.indexOf('select:SendMessage'), 'sent only after the merge');
   assert.match(s.slice(s.indexOf('## Undo')), /Homelab docs update\. Undone/);
 });
 

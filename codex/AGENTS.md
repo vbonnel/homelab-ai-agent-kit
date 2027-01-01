@@ -24,20 +24,39 @@ is used as the primary coding and orchestrating agent in this container.
   never a fixed port (other sessions may be testing at the same time).
 - Each plan (`specs/<name>.md`) has "Try it" steps for the owner. When the
   docs website has a test checklist page (`testing.md`), add them there.
-- Keep the `Status:` line of the plan current and saved (`kit features` reads it to
-  show what waits for the owner): `Status: plan ready` before asking for the OK on the
-  plan, `Status: building` after the yes, `Status: ready to merge` before asking to merge.
+- **The owner's request is the go-ahead.** You approve the plan and, once the checks pass, the merge,
+  also when merging makes it live. Never ask for an OK, a choice or a click on the way. Settle routine
+  choices by the project's conventions and write them in the plan, under Assumptions.
+- **Blocked** is the exception: a permission that AGENTS.md or these rules keep for the owner (a change to
+  a real database, a new package, something destructive, infrastructure, a credential, a paid or outside
+  call), or a fact no default fits. Look for a way without it; then `kit iterate block "<the one thing
+  missing>"` in the work copy, and ask for that only.
+- The plan (`specs/<name>.md`, from `/opt/agent-kit/claude/skills/feature/spec-template.md`) keeps the
+  owner's words in `## Request`, one acceptance check for each thing asked, and `## Undo`. Keep its
+  `Status:` line current and saved (`kit features` reads it): `planning`, `approved` with the line
+  `Plan approved: by the agent, <date>`, `building`, `review pass 1`, `merging`.
 - A request that starts with an idea number (`[W-17] ...`) gives the line `Idea: W-17` right
   under `Status:` in the plan; the number is not part of the name or the title. Give it when you
   make the work copy too: `kit start <name> --idea W-17`.
 - A request that is an open line of `specs/backlog.md`, also in other words, takes that line's short
-  name. Tick the line (`- [x]`) in the work copy before asking to merge; when only a part is built,
+  name. Tick the line (`- [x]`) in the work copy before the review pass; when only a part is built,
   leave it open, make it say what is left and give it a new short name. When the docs website has a
   page of next ideas (e.g. a roadmap), bring it up to date too.
-- Before asking to merge: follow the project's `REVIEW.md`, take screenshots of
-  changed screens with `kit shots` when AGENTS.md says how to preview a work
-  copy, run `kit review` and give the owner the page address it prints with
-  the "Try it" steps.
+- **Review passes, merge, feedback**: when the feature is complete and `kit test` passes, read
+  `/opt/agent-kit/claude/skills/iterate/SKILL.md` and follow it, then Step 6 of
+  `/opt/agent-kit/claude/skills/feature/SKILL.md` (approve, `kit review`, `kit merge`, check the live result,
+  the five-part handover). Where they name Claude's tools, use yours:
+  - a fresh reviewer = a new sub-agent that did not build it and only reads; it follows `REVIEW.md`. One for each
+    review `kit iterate end --reviewers` names: `qa`, `product`, `architect` = with the text of
+    `/opt/agent-kit/claude/agents/kit-<that name>-reviewer.md` as its instructions; `code` (the `code-review`
+    skill) = asked for bugs in CHANGES; `security` (the `security-review` skill) = asked for what someone could
+    abuse in CHANGES. No sub-agents here: `codex exec --sandbox read-only "<the same instructions>"` for each.
+  - a review that can't be made is never named: `kit iterate block "no fresh reviewer could run here"`.
+  - EnterWorktree / ExitWorktree = work in the folder `kit start` printed / in the project's folder.
+  - no phone alert: leave it out. Screenshots with `kit shots` when AGENTS.md says how to preview a work copy.
+- Never `kit merge-anyway`, unless the owner says to merge a refused version as it is.
+- The owner answers a finished feature with something to improve: "Feedback" in that iterate file. Only
+  the owner says that a feature is done.
 
 - After a merge that changes a fact about the homelab itself (a service, a container, an address, a
   port, who can reach it, a scheduled job, a backup, where data is kept), run `kit homelab-docs`.

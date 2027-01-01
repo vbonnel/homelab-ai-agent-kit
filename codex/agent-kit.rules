@@ -1,0 +1,16 @@
+# agent-kit: managed file (copied by install.sh to ~/.codex/rules/, replaced at each update)
+# `kit merge` checks by itself that the agent reviewed and approved exactly this version, so Codex may
+# run it without asking. Your own rules stay: Codex applies the strictest one that matches.
+prefix_rule(
+    pattern = ["kit", "merge"],
+    decision = "allow",
+    justification = "kit merge refuses a version without a recorded review and approval",
+    match = ["kit merge dark-mode"],
+    not_match = ["kit merge-anyway dark-mode", "git merge main"],
+)
+prefix_rule(
+    pattern = ["kit", "merge-anyway"],
+    decision = "prompt",
+    justification = "merges without the agent's approval: only when the owner says so",
+    match = ["kit merge-anyway dark-mode"],
+)

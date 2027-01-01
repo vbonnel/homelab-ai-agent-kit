@@ -106,12 +106,25 @@ cmd_ports() {
 # ------------------------------------------------------------------ start ---
 cmd_start() {
   need_repo
-  local anyway=0 raw="" idea=""
+  local anyway=0 raw="" idea="" feedback="" root=""
   while [ $# -gt 0 ]; do
-    case "$1" in --anyway) anyway=1;; --idea) idea="${2:-}"; [ $# -gt 1 ] && shift;; *) raw="$1";; esac; shift
+    case "$1" in
+      --anyway) anyway=1;;
+      --idea) idea="${2:-}"; [ $# -gt 1 ] && shift;;
+      --feedback) feedback="$(clean_name "${2:-}")"; [ -n "$feedback" ] || die "Usage: kit start --feedback <merged feature>"; shift;;
+      *) raw="$1";;
+    esac; shift
   done
-  [ -n "$raw" ] || die "Usage: kit start <name> [--idea W-17] [--anyway]"
+  [ -n "$raw$feedback" ] || die "Usage: kit start <name> [--idea W-17] [--anyway]   or: kit start --feedback <merged feature>"
   in_workcopy && die "You are already inside a work copy. Leave it first (ExitWorktree)."
+  # What the owner wants improved in a merged feature: named after it, one round counted, its idea kept
+  if [ -n "$feedback" ]; then
+    local found; found="$(iterate feedback "$feedback")" || exit 1
+    read -r raw root idea <<< "$found"
+    if [ -d "$(wt_path "$raw")" ]; then
+      say "WORKCOPY: $(wt_path "$raw")"; say "This round of feedback has its work copy already: go on there."; return 0
+    fi
+  fi
   git rev-parse --verify -q HEAD >/dev/null || die "The project has no saved version yet. Run /init-project first."
   local name; name="$(clean_name "$raw")"; [ -n "$name" ] || die "Invalid name: $raw"
   local main target wt branch="feature/$name"
@@ -140,6 +153,7 @@ cmd_start() {
     if [[ "$idea" =~ ^[A-Z][A-Z0-9]{0,3}-[1-9][0-9]{0,5}$ ]]; then printf '%s\n' "$idea" > "$wt/.kit/idea"
     else warn "'$idea' is not the number of an idea (like W-17): left out."; fi
   fi
+  iterate started "$name" "$root" || warn "The passes of this feature can't be counted (see above)."
   local base=""
   if base="$(port_alloc "$wt")"; then printf 'KIT_PORT_BASE=%s\n' "$base" > "$wt/.kit/ports"
   else base=""; warn "No free block of ports: this work copy's tests use their default ports."; fi
@@ -190,6 +204,7 @@ cmd_status() {
     esac
   done < <(git -C "$main" worktree list --porcelain)
   [ $found -eq 1 ] || say "No work copies in progress."
+  iterate pending 2>/dev/null || true   # merged, but the session ended before the handover
 }
 
 # ------------------------------------------------------------------- save ---
@@ -262,15 +277,25 @@ cmd_save() {
 }
 
 # ------------------------------------------------------------------- test ---
+# The files of this checkout as one git version, saved or not: what a test run is about
+files_version() {
+  local index; index="$(mktemp)" || return 1
+  cp "$(git rev-parse --git-path index)" "$index" 2>/dev/null
+  GIT_INDEX_FILE="$index" git add -A 2>/dev/null && GIT_INDEX_FILE="$index" git write-tree
+  rm -f "$index"
+}
+
 cmd_test() {
   need_repo
   local root; root="$(here_root)"; cd "$root" || exit 1
   [ -f scripts/test.sh ] || die "No test script (scripts/test.sh). Run /init-project first." 2
   mkdir -p .kit; exclude_add ".kit/"
-  local out=".kit/test-output.txt" rc base
+  local out=".kit/test-output.txt" rc base version
+  version="$(files_version)"; rm -f .kit/test-result
   base="$(port_base "$root")"
   if [ -n "$base" ]; then export KIT_PORT_BASE="$base"; else unset KIT_PORT_BASE; fi
   timeout "${KIT_TEST_TIMEOUT:-30m}" bash scripts/test.sh > "$out" 2>&1; rc=$?
+  printf '%s %s %s\n' "$version" "$rc" "$(date -u +%FT%TZ)" > .kit/test-result   # read by kit iterate
   if [ $rc -eq 0 ]; then
     say "TESTS PASSED"; tail -n 15 "$out"
   else
@@ -294,20 +319,49 @@ cmd_diff() {
 # ------------------------------------------------------------------ merge ---
 # Keep run logs (prompts, logs, token counts) after the work copy is deleted
 keep_runs() { # $1=main $2=work copy $3=name
-  [ -d "$2/.kit/runs" ] || return 0
-  mkdir -p "$1/.kit/runs/$3" && cp -a "$2/.kit/runs/." "$1/.kit/runs/$3/" 2>/dev/null || true
-  for f in build-report.md review-report.md docs-report.md consult-report.md; do
-    [ -f "$2/.kit/$f" ] && cp -a "$2/.kit/$f" "$1/.kit/runs/$3/" 2>/dev/null
+  local f bad=0 to="$1/.kit/runs/$3"
+  [ -d "$2/.kit/runs" ] && mkdir -p "$to" && cp -a "$2/.kit/runs/." "$to/" 2>/dev/null
+  for f in build-report.md review-report.md docs-report.md consult-report.md test-output.txt "$2"/.kit/pass-*; do
+    f="${f##*/}"; [ -e "$2/.kit/$f" ] || continue
+    mkdir -p "$to" && rm -rf "${to:?}/$f" && cp -a "$2/.kit/$f" "$to/" 2>/dev/null || bad=1
   done
   exclude_add "/.kit/" 2>/dev/null || true
+  return $bad
 }
 
+# Review passes, the agent's approval, the owner's feedback (lib/iterate.mjs)
+iterate() {
+  command -v node >/dev/null || { warn "node is needed for kit iterate."; return 1; }
+  node "$KIT_DIR/lib/iterate.mjs" "$(main_root)" "$(here_root)" "$@"
+}
+cmd_iterate() {
+  need_repo
+  # What the other kit commands note is theirs alone: by hand, it would approve a version or give passes back
+  case "${1:-}" in gate|started|note|merged|feedback|pending) die "'kit iterate $1' is for kit itself. See: kit iterate help" ;; esac
+  iterate "$@" || exit $?
+  [ "${1:-}" = handover ] && [ -f "$(main_root)/.kit/runs/$2/review/index.html" ] && say "EVIDENCE: $(review_url "$(main_root)" "$2")"
+  return 0
+}
+
+already_merged() { # $1=name: a session that resumes after the merge must not fail, nor merge twice
+  local version; version="$(iterate merged "$1")"
+  [ -n "$version" ] || return 1
+  say "ALREADY MERGED: '$1' is in the real project (version $version). Nothing to merge."
+  say "UNDO: ask Claude \"undo the last feature\" (it will run: git revert -m 1 $version)"
+  iterate status "$1" | sed -n 's/^Next: /NEXT: /p'
+}
+
+# Without the agent's approval, when the owner says so. A command of its own, so that the permission
+# rules of Claude and Codex can ask for this one and not for `kit merge`.
+cmd_merge_anyway() { MERGE_ANYWAY=1; cmd_merge "$@"; }
+
+MERGE_ANYWAY=0   # never taken from the environment
 cmd_merge() {
   need_repo
-  local raw="${1:-}"; [ -n "$raw" ] || die "Usage: kit merge <name>"
+  local raw="${1:-}"; [ -n "$raw" ] && [ $# -eq 1 ] || die "Usage: kit merge <name>"
   local name main wt branch target
   name="$(clean_name "$raw")"; main="$(main_root)"; wt="$main/.claude/worktrees/$name"
-  [ -d "$wt" ] || die "No work copy named '$name'. See: kit status"
+  [ -d "$wt" ] || { already_merged "$name" && return 0; die "No work copy named '$name'. See: kit status"; }
   case "$(pwd -P)/" in "$(readlink -f "$wt")/"*) die "Leave the work copy first (ExitWorktree keep), then run kit merge from the real project.";; esac
   branch="$(git -C "$wt" symbolic-ref --short -q HEAD)" || die "Work copy is not on a branch."
   target="$(cat "$wt/.kit/target-branch" 2>/dev/null || git -C "$main" symbolic-ref --short HEAD)"
@@ -319,12 +373,24 @@ cmd_merge() {
   if ! flock -n 9; then
     say "Another feature of this project is being merged. Waiting for it to finish..."
     flock -w "${KIT_MERGE_WAIT:-1800}" 9 || die "The other merge is still running. Nothing was merged: try again when it is done." 11
-    [ -d "$wt" ] || die "The work copy '$name' is gone: it was merged or thrown away meanwhile. See: kit status"
+    [ -d "$wt" ] || { already_merged "$name" && return 0; die "The work copy '$name' is gone: it was thrown away meanwhile. See: kit status"; }
   fi
   [ "$(git -C "$main" symbolic-ref --short -q HEAD)" = "$target" ] || die "The real project is not on branch '$target' anymore. Ask Claude to check." 8
 
   say "1/6 Checking the work copy is fully saved..."
   [ -z "$(git -C "$wt" status --porcelain)" ] || { git -C "$wt" status --short >&2; die "The work copy has unsaved edits. Save them first (kit save)." 9; }
+  # Merged already by a run that was cut short: only the last step is left
+  local merged; merged="$(git -C "$main" log --first-parent --merges --grep="^Feature: $name\$" --format='%H %P' "$target" | awk -v tip="$(git -C "$wt" rev-parse HEAD)" '$3 == tip { print $1; exit }')"
+  if [ -n "$merged" ]; then
+    local undone; undone="$(git -C "$main" log -n1 --format=%H --grep="^This reverts commit $merged" "$target")"
+    [ -z "$undone" ] || [ -n "$(git -C "$main" log -n1 --format=%H --grep="^This reverts commit $undone" "$target")" ] \
+      || die "'$name' was merged, then undone. To have it back: git revert $undone. Nothing was changed." 5
+  elif [ $MERGE_ANYWAY -eq 1 ]; then iterate note "$name" anyway
+  else iterate gate "$name" || exit 14
+  fi
+  # Every attempt is noted with its exit code
+  # shellcheck disable=SC2064
+  trap "iterate note '$name' attempt \$? >/dev/null 2>&1" EXIT
   say "2/6 Checking the real project has no unsaved changes..."
   local dirty; dirty="$(tracked_changes "$main")"
   [ -z "$dirty" ] || { printf '%s\n' "$dirty" >&2; die "The real project has changes not saved in git (listed above). Save them first: kit save --main \"...\"" 7; }
@@ -332,7 +398,7 @@ cmd_merge() {
   # What goes live is exactly what was tested: when the real project (or the work copy) got a new
   # version while the tests ran, bring it in and test again.
   local base tested try=0
-  while :; do
+  while [ -z "$merged" ]; do
     try=$((try + 1))
     say "3/6 Bringing in the latest version of the real project..."
     base="$(git -C "$main" rev-parse "$target")"
@@ -344,6 +410,7 @@ cmd_merge() {
 $(printf '%s\n' "$files" | sed 's/^/    /')
 Nothing was merged. Claude must update the work copy with the latest project first." 3
       fi
+      iterate note "$name" combined "$(git -C "$wt" rev-parse HEAD)"   # the approval holds for this version too, once its tests pass
     fi
 
     say "4/6 Running the tests in the work copy..."
@@ -367,13 +434,21 @@ Nothing was merged. Claude must update the work copy with the latest project fir
   dirty="$(tracked_changes "$main")"
   [ -z "$dirty" ] || { printf '%s\n' "$dirty" >&2; die "The real project got unsaved changes while the tests ran (listed above). Nothing was merged. Save them first: kit save --main \"...\"" 7; }
 
+  if [ -z "$merged" ]; then
+    # Saved in the work copy while the tests ran: tested, but not what was approved
+    [ $MERGE_ANYWAY -eq 1 ] || iterate gate "$name" "$tested" || exit 14
+    node "$KIT_DIR/lib/review-page.mjs" build "$wt" "$name" "$main" >/dev/null || warn "The review page could not be made."
+  fi
+
   say "5/6 Merging into the real project..."
-  if ! git -C "$main" merge -q --no-ff -m "Feature: $name" "$tested" >/dev/null 2>"$wt/.kit/merge-error.txt" 9>&-; then
+  if [ -n "$merged" ]; then say "    Merged already by an earlier run that was cut short: finishing it."
+  elif ! git -C "$main" merge -q --no-ff -m "Feature: $name" "$tested" >/dev/null 2>"$wt/.kit/merge-error.txt" 9>&-; then
     git -C "$main" merge --abort 2>/dev/null
     cat "$wt/.kit/merge-error.txt" >&2
     die "Merge failed (see above). Nothing changed in the real project." 5
   fi
-  local hash; hash="$(git -C "$main" rev-parse --short HEAD)"
+  local hash; hash="$(git -C "$main" rev-parse --short "${merged:-HEAD}")"
+  iterate note "$name" merged "$(git -C "$main" rev-parse "$hash")"
 
   say "6/6 Finishing up..."
   load_project_conf "$main"
@@ -385,7 +460,8 @@ Nothing was merged. Claude must update the work copy with the latest project fir
     say "    Running scripts/after-merge.sh ..."
     ( cd "$main" && ./scripts/after-merge.sh ) 9>&- || after=$?
   fi
-  keep_runs "$main" "$wt" "$name"
+  iterate note "$name" after "$after"
+  keep_runs "$main" "$wt" "$name" || warn "Some notes of the passes could not be kept in .kit/runs/$name/."
   review_drop "$main" "$name"
   port_free "$wt"
   git -C "$main" worktree unlock "$wt" >/dev/null 2>&1
@@ -402,31 +478,33 @@ Nothing was merged. Claude must update the work copy with the latest project fir
   fi
   [ -f "$main/.kit/runs/$name/usage.tsv" ] && say "Runs (logs in .kit/runs/$name/):" && sed 's/^/    /' "$main/.kit/runs/$name/usage.tsv"
   say "UNDO: ask Claude \"undo the last feature\" (it will run: git revert -m 1 $hash)"
+  say "NEXT: check the live result, then: kit iterate handover $name --live ok|failed|to-publish|none \"<how it was checked>\""
   [ "$after" = 0 ] || exit 13
 }
 
 # ----------------------------------------------------------------- review ---
-# The "Changes waiting" page of a work copy (lib/review-page.mjs): summary, steps to try,
-# screenshots, review, tests and the changes, for the owner to read before the merge question.
+# The review page of a work copy (lib/review-page.mjs): summary, steps to try, screenshots, review,
+# tests and the changes. Kept after the merge, with its result.
 review_url() { # $1=real project $2=name: the docs website's address when it serves review pages, else the file
   load_project_conf "$1"
   if [ -f "$1/$DOCS_DIR/package.json" ]; then
     local port unit i; port="$(cd "$1" && docs_port)"
-    if ! review_served "$port"; then
-      # A docs server started before this kit version has no review pages yet: restart it
+    if ! review_served "$port" merged; then
+      # A docs server started before this kit version has no review pages yet, or none of merged changes: restart it
       unit="agent-kit-docs-$(clean_name "$(basename "$1")")"
       if command -v systemctl >/dev/null 2>&1 && systemctl is-active -q "$unit" 2>/dev/null \
          && systemctl restart "$unit" >/dev/null 2>&1; then
-        for i in 1 2 3 4 5 6 7 8 9 10; do review_served "$port" && break; sleep 0.5; done
+        for i in 1 2 3 4 5 6 7 8 9 10; do review_served "$port" merged && break; sleep 0.5; done
       fi
     fi
     if review_served "$port"; then printf '%s/_kit/review/%s/\n' "$(cd "$1" && cmd_docs_url)" "$2"; return; fi
   fi
-  printf '%s/.kit/review/%s/index.html\n' "$1" "$2"
+  if [ ! -d "$1/.kit/review/$2" ] && [ -d "$1/.kit/runs/$2/review" ]; then printf '%s/.kit/runs/%s/review/index.html\n' "$1" "$2"
+  else printf '%s/.kit/review/%s/index.html\n' "$1" "$2"; fi
 }
-review_served() { # $1=port: does a docs server on this machine answer with the review pages?
+review_served() { # $1=port [merged]: does a docs server on this machine answer with the review pages (also of merged changes)?
   node -e 'fetch(`http://127.0.0.1:${process.argv[1]}/_kit/review/`, { redirect: "manual", signal: AbortSignal.timeout(3000) })
-    .then((r) => process.exit(r.status === 200 ? 0 : 1), () => process.exit(1))' "$1" 2>/dev/null
+    .then((r) => process.exit(r.status === 200 && (!process.argv[2] || r.headers.has("x-kit-review")) ? 0 : 1), () => process.exit(1))' "$@" 2>/dev/null
 }
 
 cmd_review() {
@@ -491,6 +569,7 @@ cmd_discard() {
   [ -d "$wt" ] || die "No work copy named '$name'."
   case "$(pwd -P)/" in "$(readlink -f "$wt")/"*) die "Leave the work copy first (ExitWorktree keep).";; esac
   branch="$(git -C "$wt" symbolic-ref --short -q HEAD || true)"
+  iterate note "$name" discarded
   keep_runs "$main" "$wt" "$name"
   review_drop "$main" "$name"
   port_free "$wt"
@@ -779,10 +858,15 @@ cmd_doctor() {
   chk "Claude Code installed" "command -v claude" "run install.sh"
   chk "consult CLI linked" "command -v consult" "run install.sh"
   chk "/feature skill linked" "test -f $HOME/.claude/skills/feature/SKILL.md" "run install.sh"
+  chk "/iterate skill linked" "test -f $HOME/.claude/skills/iterate/SKILL.md" "run install.sh"
   chk "/init-project skill linked" "test -f $HOME/.claude/skills/init-project/SKILL.md" "run install.sh"
   chk "/consult skill linked" "test -f $HOME/.claude/skills/consult/SKILL.md" "run install.sh"
   chk "illustration skill linked" "test -f $HOME/.claude/skills/illustration/SKILL.md" "run install.sh"
   chk "reviewer agents linked (team check)" "test -f $HOME/.claude/agents/kit-product-reviewer.md && test -f $HOME/.claude/agents/kit-architect-reviewer.md && test -f $HOME/.claude/agents/kit-qa-reviewer.md" "run install.sh"
+  local asking=("$HOME/.claude/settings.json" /etc/claude-code/managed-settings.json)
+  in_repo && asking+=("$(main_root)/.claude/settings.json" "$(main_root)/.claude/settings.local.json")
+  local rules; rules="$(node "$KIT_DIR/lib/merge-settings.mjs" --conflicts "$KIT_DIR/claude/settings.json" "${asking[@]}" 2>&1)"
+  if [ -z "$rules" ]; then ok "automatic merge: no rule of yours asks at kit merge"; else warn "automatic merge: a rule of yours still decides (kept as it is):"; printf '%s\n' "$rules" >&2; fi
   if [ -d "$KIT_STATE_DIR/shots/node_modules/playwright-core" ]; then ok "screenshot tool: the kit's copy (kit shots)"
   else say "  [i]  screenshot tool: the project's own Playwright, or run: kit shots setup"; fi
   if in_repo; then
@@ -822,7 +906,7 @@ kit - homelab agent kit helper (normally used by Claude, not typed by you)
   kit update                 update the kit from GitHub and re-install
   kit status                 list work copies in progress
   kit features [--all] [--json]
-                             where every feature stands: in progress, waiting for you, to publish, live, undone
+                             where every feature stands: in progress, blocked (needs you), to publish, live, undone
   kit consult ...            delegate a read-only task (review, investigate, tests, compare, ask)
   kit docs url               show the docs website address
   kit docs update ["msg"]    after editing docs pages: rebuild the website and save them
@@ -833,15 +917,18 @@ kit - homelab agent kit helper (normally used by Claude, not typed by you)
 Used by Claude / Codex during /feature, /consult and /init-project:
   kit start <name> [--anyway]   create a work copy (branch feature/<name>, its own block of ports)
       --idea W-17               the number of the owner's idea it starts from (`kit features` shows it)
+  kit start --feedback <name>   what the owner wants improved in a merged feature: a work copy linked to it, one round counted
   kit ports                     this work copy's ports (KIT_PORT_BASE: tests +0..49, previews +50..99)
   kit shots [--check] [--phone|--desktop] [--name n] [--full] <address>...
                                 desktop and phone screenshots into .kit/shots/ (--check: a smoke test for
                                 scripts/test.sh; kit shots setup: install the tool)
-  kit review [<name>]           the "Changes waiting" page (summary, try it, screenshots, review, changes)
+  kit review [<name>]           the review page (summary, try it, screenshots, review, changes), kept after the merge
   kit save "msg" [--main]       save (commit) - refuses secrets and huge files
   kit test                      run scripts/test.sh, keep output in .kit/
   kit diff [--stat]             changes made in this work copy
-  kit merge <name>              test, then merge a work copy into the real project
+  kit iterate ...               the review passes, the agent's approval, the handover (see: kit iterate help)
+  kit merge <name>              check the approval, test, then merge a work copy into the real project
+  kit merge-anyway <name>       merge without the agent's approval, when the owner says so (asks first)
   kit discard <name>            delete a work copy (real project untouched)
   kit homelab-docs              the session to tell when a change alters the homelab (HOMELAB_DOCS_SESSION), or none
   kit published                 note the current version as live (for the owner's deploy script, PUBLISH=manual)
@@ -865,7 +952,9 @@ case "$sub" in
   save) cmd_save "$@";;
   test) cmd_test "$@";;
   diff) cmd_diff "$@";;
+  iterate) cmd_iterate "$@";;
   merge) cmd_merge "$@";;
+  merge-anyway) cmd_merge_anyway "$@";;
   discard) cmd_discard "$@";;
   env-keys) cmd_env_keys "$@";;
   env-ensure) cmd_env_ensure "$@";;
