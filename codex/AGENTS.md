@@ -47,10 +47,9 @@ is used as the primary coding and orchestrating agent in this container.
   `/opt/agent-kit/claude/skills/feature/SKILL.md` (approve, `kit review`, `kit merge`, check the live result,
   the five-part handover). Where they name Claude's tools, use yours:
   - a fresh reviewer = a new sub-agent that did not build it and only reads; it follows `REVIEW.md`. One for each
-    review `kit iterate end --reviewers` names: `qa`, `product`, `architect` = with the text of
-    `/opt/agent-kit/claude/agents/kit-<that name>-reviewer.md` as its instructions; `code` (the `code-review`
-    skill) = asked for bugs in CHANGES; `security` (the `security-review` skill) = asked for what someone could
-    abuse in CHANGES. No sub-agents here: `codex exec --sandbox read-only "<the same instructions>"` for each.
+    review `kit iterate end --reviewers` names: `qa`, `product`, `architect`, `security` = with the
+    text of `/opt/agent-kit/claude/agents/kit-<that name>-reviewer.md` as its instructions; `code` (the
+    `code-review` skill) = asked for bugs in CHANGES. No sub-agents here: `codex exec --sandbox read-only "<the same instructions>"` for each.
   - a review that can't be made is never named: `kit iterate block "no fresh reviewer could run here"`.
   - EnterWorktree / ExitWorktree = work in the folder `kit start` printed / in the project's folder.
   - no phone alert: leave it out. Screenshots with `kit shots` when AGENTS.md says how to preview a work copy.

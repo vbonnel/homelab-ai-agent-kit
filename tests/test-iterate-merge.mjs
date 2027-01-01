@@ -273,6 +273,7 @@ test('feedback on a finished feature: linked, one focused pass, counted once how
   p.spec('search-2', { Request: 'Make the message bigger.' }, 'Improves: search'); p.change('search-2'); p.must(['test'], 'search-2');
   p.must(['iterate', 'begin', '1'], 'search-2');
   assert.match(readFileSync(join(p.wt('search-2'), '.kit/pass-1/brief.md'), 'utf8'), /Make the message bigger[\s\S]*It improves: Title of search[\s\S]*A search box/);
+  p.findings('search-2', ['- P1 | significant | left | product | still too small | needs the owner']);
   assert.match(p.must(['iterate', 'end', '--reviewers', 'product', '--fixed', '0', '--remaining', '1'], 'search-2'), /no pass is left/);
   p.no(['iterate', 'begin', '2'], 'search-2', /one focused pass/);
   p.must(['discard', 'search-2']);
@@ -332,7 +333,7 @@ test('the skills leave every routine decision to the agent', () => {
   const places = parts.map((h) => feature.indexOf(`**${h}**`));
   assert.ok(places.every((at, i) => at > 0 && at > (places[i - 1] ?? 0)), `in this order: ${places}`);
   for (const w of ['never a third pass', 'kit start --feedback', 'Only the owner says that a feature is done']) assert.ok(iterate.includes(w), w);
-  for (const w of ['`code` (the', '`security` (the', 'no fresh reviewer could run here', 'go-ahead', 'skills/iterate/SKILL.md', 'kit iterate block', 'merge-anyway']) assert.ok(codex.includes(w), w);
+  for (const w of ['`code` (the', '`architect`, `security` = with the', 'no fresh reviewer could run here', 'go-ahead', 'skills/iterate/SKILL.md', 'kit iterate block', 'merge-anyway']) assert.ok(codex.includes(w), w);
   for (const h of ['## Request', '## Undo', '## Handover', 'Plan approved:', 'Permission:']) assert.ok(read('claude/skills/feature/spec-template.md').includes(h), h);
   for (const w of ['kit iterate', 'kit merge-anyway', 'kit start --feedback']) {
     assert.ok(spawnSync('bash', [KIT, 'help'], { encoding: 'utf8' }).stdout.includes(w), `help: ${w}`);

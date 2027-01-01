@@ -53,11 +53,11 @@ result, or a screenshot file): "- [x] running X with Y gives Z. proof: test 'x w
 - [ ] `scripts/test.sh` passes
 
 ## Team check
-<Normal size only, after the reviewers: what changed because of whom, in 2-6 lines.>
+<Normal size only, after the reviewers: what changed because of whom, in 2-6 lines, in the owner's words.>
 
 ## Review
-<At the final check, per pass: who reviewed, each confirmed finding, fixed or not (why), its proof;
-follow-ups added to specs/backlog.md.>
+<At the final check, one line for each finding, in this form (the kit reads it):
+- P1 | significant or minor | fixed, left or wrong | who found it | what was wrong, in the owner's words | the proof (left or wrong: why)>
 
 ## Undo
 <The way back: `git revert -m 1 <merge>`, and what else: data to recover, a service to restart.>

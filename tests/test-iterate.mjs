@@ -53,9 +53,10 @@ test('the reviewer gets the request, the checks and the changes; pass 2 judges b
   const file = (n, name) => readFileSync(join(p.wt('search'), `.kit/pass-${n}/${name}`), 'utf8');
   for (const text of ['Say so when nothing matches', 'Nothing found shows a message']) assert.ok(file(1, 'brief.md').includes(text), text);
   assert.match(file(1, 'changes.diff'), /\+search/);
+  p.findings('search', ['- P1 | significant | left | qa | THE-LIST-IS-SILENT | needs a second look']);
   p.must(['iterate', 'end', '--reviewers', 'code,qa', '--fixed', '0', '--remaining', '1', 'EMPTY-LIST-STAYS-SILENT'], 'search');
   p.must(['iterate', 'begin', '2'], 'search');
-  for (const f of ['brief.md', 'changes.diff']) assert.doesNotMatch(file(2, f), /PASS-ONE-SAID-THIS|HANDOVER-TEXT|EMPTY-LIST-STAYS-SILENT/, f);
+  for (const f of ['brief.md', 'changes.diff']) assert.doesNotMatch(file(2, f), /PASS-ONE-SAID-THIS|HANDOVER-TEXT|EMPTY-LIST-STAYS-SILENT|THE-LIST-IS-SILENT/, f);
   assert.match(file(2, 'brief.md'), /own findings first[\s\S]*earlier\.md/);
   assert.match(file(2, 'earlier.md'), /EMPTY-LIST-STAYS-SILENT[\s\S]*PASS-ONE-SAID-THIS/);
 });
@@ -71,6 +72,7 @@ test('a second pass only when something significant is left, and never a third, 
   assert.match(p.must(['iterate', 'status'], 'search'), /2 of 2 passes[\s\S]*Pass 2 \(open\)/);
   p.change('search', 'fix.txt'); p.must(['test'], 'search');
   assert.ok(p.must(['iterate', 'begin', '2'], 'search').includes(`OPEN ALREADY: go on with it (checkpoint ${first})`));
+  p.findings('search', ['- P2 | significant | fixed | qa | the list is silent | test "says so"']);
   p.must(['iterate', 'end', '--reviewers', 'qa', '--fixed', '1', '--remaining', '0'], 'search');
   for (const n of ['1', '2', '3']) assert.notEqual(p.kit(['iterate', 'begin', n], 'search').status, 0, n);
   p.must(['iterate', 'approve'], 'search'); p.must(['merge', 'search']);

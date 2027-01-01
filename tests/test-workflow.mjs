@@ -455,6 +455,26 @@ test('kit shots: without Playwright it says how to set it up (exit 3)', () => {
 
 const AGENTS = ['kit-product-reviewer', 'kit-architect-reviewer', 'kit-qa-reviewer'];
 
+test('every reviewer agent can only read, and has a limit: what it costs does not depend on the session', () => {
+  for (const name of [...AGENTS, 'kit-security-reviewer']) {
+    const front = read('claude/agents', `${name}.md`).split('\n---\n')[0];
+    for (const line of [/^tools: Read, Grep, Glob$/m, /^model: sonnet$/m, /^effort: medium$/m, /^maxTurns: 30$/m]) assert.match(front, line, name);
+  }
+  const text = read('claude/agents/kit-security-reviewer.md');
+  for (const word of ['SIGNIFICANT:', 'MINOR:', 'LOOKED AT:', '20 lines', 'never open a `.env` file']) assert.ok(text.includes(word), word);
+});
+
+test('the passes: one line per finding, who ran and why, and the owner always gets what each pass achieved', async () => {
+  const { form, readFindings } = await import('../lib/pass-report.mjs');
+  const iterate = read('claude/skills/iterate/SKILL.md');
+  const example = iterate.match(/`(- P1 \|[^`]+)`/)[1];
+  assert.deepEqual(readFindings(example, 1).problems, [], 'the example in the skill is readable');
+  assert.ok(read('claude/skills/feature/spec-template.md').includes(form(1).split(' (code')[0]), 'the plan\'s template says the same form');
+  for (const word of ['one line per finding', 'none "to be sure"', 'kit iterate stats', 'kit-security-reviewer', 'look at those only', 'not a fresh look', 'did\n     not review']) assert.ok(iterate.includes(word), word);
+  const part4 = read('claude/skills/feature/SKILL.md').split('**What each pass improved**')[1].split('5. **Open issues')[0];
+  for (const word of ['always', 'check of the plan', 'what each reviewer brought', 'the tokens of this pass', 'kit iterate status', 'why pass 2 ran or was skipped', 'tokens of the whole feature', 'Never leave out a pass']) assert.ok(part4.includes(word), word);
+});
+
 test('reviewer agents: read-only, Sonnet, short answers in the agreed format', () => {
   for (const name of AGENTS) {
     const text = read('claude/agents', `${name}.md`);
@@ -474,7 +494,8 @@ test('install.sh links the reviewer agents, uninstall removes them, kit doctor c
   assert.match(sh, /"\$KIT_DIR"\/claude\/agents\/\*\.md/);
   assert.match(sh, /ln -sfn "\$a" "\$target"/);
   assert.match(sh, /removed agent/);
-  assert.match(read('bin/kit'), /reviewer agents linked/);
+  const doctor = read('bin/kit').split('\n').find((l) => l.includes('reviewer agents linked'));
+  for (const name of [...AGENTS, 'kit-security-reviewer']) assert.ok(doctor.includes(`${name}.md`), name);
 });
 
 // ------------------------------------------------------------------- /feature contract ---
@@ -482,7 +503,7 @@ test('install.sh links the reviewer agents, uninstall removes them, kit doctor c
 test('/feature: team check, superpowers steps, screens, independent review, evidence, alerts', () => {
   const s = read('claude/skills/feature/SKILL.md');
   const words = [
-    ...AGENTS, 'Skill tool', '`code-review`', '`security-review`', 'select:PushNotification', 'kit shots', 'kit review',
+    ...AGENTS, 'kit-security-reviewer', 'Skill tool', '`code-review`', 'select:PushNotification', 'kit shots', 'kit review',
     'kit ports', 'superpowers:systematic-debugging', 'superpowers:test-driven-development',
     'superpowers:verification-before-completion', 'superpowers:receiving-code-review', 'specs/backlog.md',
     'REVIEW.md', 'testing.md', 'Try it', 'Internet-facing: yes', 'How to preview a work copy',
