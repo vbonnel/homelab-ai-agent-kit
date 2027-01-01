@@ -1,7 +1,7 @@
 # The agent approves, reviews in passes, merges; the owner only tries the result
 
-Status: planning
-Plan approved: no
+Status: building
+Plan approved: by the agent, 2027-01-01 (as the brief asks)
 Size: normal
 Database change: no
 New settings (.env keys): none
@@ -54,7 +54,7 @@ passes, merges when the checks pass, and hands over something to try. What was t
 ## Assumptions
 - The check belongs in `kit merge`, not only in the skill's text: one rule for Claude, Codex and any other agent, and
   the reason why allowing `kit merge` without a question is safe.
-- A way out stays for the owner: `kit merge --owner-ok <name>` merges what the check refuses, and still asks first.
+- A way out stays for the owner: `kit merge-anyway <name>` merges what the check refuses, and still asks first.
 - The counts and decisions live in `.kit/iterate/<name>.json` of the real project (never in git, no chat text, notes cut at
   300 characters). What people read (request, review, handover) lives in the spec, in git.
 - What AGENTS.md keeps for the owner (a change to a real database, a package, infrastructure) is a genuine blocker, asked
@@ -71,37 +71,44 @@ passes, merges when the checks pass, and hands over something to try. What was t
 
 ## Changes
 - `lib/iterate.mjs` (new), run by `kit iterate`: `status`, `begin <1|2>`, `end`, `undo`, `recheck`, `approve`, `block`,
-  `handover`, `stats`; `gate`, `note`, `merged`, `feedback` for the other kit commands. The record, its limits, and what an
+  `answered`, `handover`, `stats`; `gate`, `started`, `note`, `merged`, `feedback` for the other kit commands. The record, its limits, and what an
   approval needs (see Rules).
 - `bin/kit`:
   - `cmd_test` notes which version was tested (`.kit/test-result`: the tree of the files, so a save after it changes nothing).
-  - `cmd_merge`: the approval check (exit 14), `--owner-ok` as first argument only; notes each attempt and the merge;
-    says ALREADY MERGED instead of failing when a session resumes after the merge; finishes a merge that was cut short.
+  - `cmd_merge`: the approval check (exit 14), at the start and again on the exact version the tests ran on; makes the
+    review page; notes each attempt and the merge; says ALREADY MERGED instead of failing when a session resumes after the
+    merge; finishes a merge that was cut short. `merge-anyway`: the same without the check.
   - `cmd_start --feedback <name>`: the next free `<name>-2`, `-3`..., its idea number, one round counted. Twice: same copy.
   - `keep_runs` keeps the passes' files; `review_drop` adds the result to the page. `kit doctor` reports a rule that would
     still ask at the merge.
 - `lib/features.mjs`: `Status: blocked - why` is "Blocked, needs you" (JSON: `waiting`, `waitingFor: blocked`, which the
-  dashboard already shows as "needs your input"). The two old statuses keep their meaning, for older specs.
+  dashboard already shows as "needs your input"). So is a merge whose restart or live check failed. The two old statuses keep their meaning, for older specs.
 - `lib/review-page.mjs`: the five-part handover first, the result after the merge. `lib/docs-serve.mjs`: the page of a merged
   change stays at the same address.
 - `claude/skills/iterate/SKILL.md` (new): passes, stop conditions, feedback. `claude/skills/feature/SKILL.md`,
   `spec-template.md`: agent decisions, `Request`, `Undo`, `Handover`. `claude/agents/*`: `DECISION` instead of a question to
   the owner, and how to review a result. `claude/CLAUDE.md`, `codex/AGENTS.md`: the same rules.
-- `claude/settings.json`: `kit merge *` allowed, `kit merge --owner-ok *` asks. `codex/agent-kit.rules` (new): the same for
-  Codex. `lib/merge-settings.mjs --conflicts`, `install.sh`: link the skill and the rules; say when a local rule still asks.
-- `README.md`, `kit help`, tests.
+- `claude/settings.json`: `kit merge *` and `kit iterate *` allowed, `kit merge-anyway *` asks, no hand edit of the record.
+  `codex/agent-kit.rules` (new): the same for `kit merge` in Codex, copied (Codex does not follow links there). `lib/merge-settings.mjs --conflicts`, `install.sh`: link the skill and the rules; say when a local rule still asks.
+- `README.md`, `kit help`, tests. `tests/test-merge.mjs`, `test-features.mjs`, `test-workflow.mjs`: what they say about the lock,
+  the lists and the page is unchanged; they merge with `merge-anyway`, and the same cases with an approval are in
+  `tests/test-iterate.mjs`. Three tests of the old contract (the plan question, the two "waiting" statuses, the
+  reviewers' question to the owner) now describe the new one, as the request asks.
 
 ## Rules
 `kit iterate approve` refuses, and says everything that is missing, unless: all is saved; the last pass is closed with no
 significant issue left; nothing outside `specs/` changed since the reviewed version; the tests passed on this version;
-every acceptance check is ticked with its `proof:`; `## Undo` and `## Handover` are written; the status is not blocked.
+every acceptance check is ticked with its `proof:`; `## Undo` and `## Handover` are written; a database change has its
+`Permission:` line; the status is not blocked.
 `kit merge` accepts only the approved version, or that version plus the merges of the real project it made itself.
 
 | Event | What happens |
 |---|---|
 | `begin` again after a cut session | same pass, same checkpoint |
 | `begin 2` with nothing significant left, `begin 3`, `begin 2` in a feedback round | refused |
-| Conflict or failing tests at the merge (exit 3, 4, 6) | fix, test, `kit iterate recheck "..."`, approve again; 3 times at most |
+| Conflict or failing tests at the merge (exit 3, 4, 6) | fix, test, `kit iterate recheck "..."`, approve again; 3 times at most. No other change after the last pass |
+| A pass breaks the tests and can't be repaired | `undo`: back to the checkpoint, the lost work keeps a name in git, the plan's notes stay |
+| The owner answers a blocker and no pass is left | `answered`: one focused pass, not a revision round |
 | The project changed meanwhile (exit 11, 12) | the approval stays: merge again |
 
 ## Tasks
@@ -135,12 +142,17 @@ publication, resume without a second merge, one count per batch of feedback. No 
 - [ ] A batch of feedback counts once; the follow-up is linked to the original and gets one pass
 - [ ] `kit features` tells blocked work from automatic progress; older specs read as before
 - [ ] The five-part summary and the evidence can be read after the work copy is gone
-- [ ] Claude and Codex may run `kit merge` without a question, `--owner-ok` asks; a local rule that still asks is reported
+- [ ] Claude and Codex may run `kit merge` without a question, `kit merge-anyway` asks; a local rule that still asks is reported
 - [ ] `kit iterate stats` gives rounds and the share without revision; features without a record are unknown
 - [ ] Demonstration: search filter without its empty-result message, found, repaired, merged, improved, undone
 - [ ] `scripts/test.sh` passes
 
 ## Team check
+One fresh reviewer with the three views (21 points). Taken: the approval is checked again on the tested version; a recheck
+only after a failed merge; undo is a reset with a saved name; `merge-anyway` is its own command (a quoted option could slip
+past a permission rule); an answered blocker gets a focused pass; short names leave room for `-2`; a failed restart is never
+"live"; the review page is made by the merge itself; old docs servers are restarted; Codex rules are copied. Not taken: to
+keep the work copy when its run files can't be copied (it would show as still in progress): the merge warns instead.
 
 ## Review
 

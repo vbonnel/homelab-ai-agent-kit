@@ -85,7 +85,7 @@ test('ports: discard and merge give the block back', () => {
 
   writeFileSync(join(p.wt('two'), 'app.txt'), 'changed\n');
   assert.equal(p.kit(['save', 'change'], p.wt('two')).status, 0);
-  const m = p.kit(['merge', 'two']);
+  const m = p.kit(['merge-anyway', 'two']);
   assert.equal(m.status, 0, m.stdout + m.stderr);
   assert.equal(existsSync(join(p.registry, '31100')), false);
 });
@@ -227,7 +227,7 @@ test('kit merge: the page leaves the waiting list and stays with the run logs', 
   assert.equal(p.kit(['save', 'build'], W).status, 0);
   assert.equal(p.kit(['review'], W).status, 0);
   assert.ok(existsSync(join(p.P, '.kit/review/dark-mode/index.html')));
-  const m = p.kit(['merge', 'dark-mode']);
+  const m = p.kit(['merge-anyway', 'dark-mode']);
   assert.equal(m.status, 0, m.stdout + m.stderr);
   assert.equal(existsSync(join(p.P, '.kit/review/dark-mode')), false);
   assert.ok(existsSync(join(p.P, '.kit/runs/dark-mode/review/index.html')));
@@ -463,7 +463,7 @@ test('reviewer agents: read-only, Sonnet, short answers in the agreed format', (
     assert.match(front, /^description: .{40,}$/m, name);
     assert.match(front, /^tools: Read, Grep, Glob$/m, name);
     assert.match(front, /^model: sonnet$/m, name);
-    for (const word of ['MUST FIX:', 'QUESTION FOR OWNER:', 'OPTIONS:', 'SUGGEST:', '15 lines']) {
+    for (const word of ['MUST FIX:', 'DECISION:', 'OPTIONS:', 'SUGGEST:', '15 lines', 'review the result', 'SIGNIFICANT:', 'CHECKS:']) {
       assert.ok(text.includes(word), `${name}: ${word}`);
     }
   }
@@ -498,7 +498,7 @@ test('/feature: a backlog line that gets built gives its name and is ticked befo
   const step = (n) => s.split(/^## Step /m).find((part) => part.startsWith(`${n} `)).replace(/\s+/g, ' ');
   assert.match(step(1), /`specs\/backlog\.md`.*other words.*short name.*Run `kit start <name>`/, 'the name comes from the line, before the work copy');
   assert.match(step(4), /next ideas/);
-  assert.match(step(5), /`- \[x\]`.*Only a part.*new short name.*`Status: ready to merge`/, 'ticked in the work copy, before the merge');
+  assert.match(step(5), /Do 5 below \(backlog\)\. Save, `kit test`\..*\*\*iterate\*\* skill.*5\. \*\*Backlog\*\*.*`- \[x\]`.*Only a part.*new short name/, 'ticked in the work copy, before the passes');
   assert.match(read('claude/skills/feature/spec-template.md'), /`specs\/backlog\.md`: tick/);
   assert.match(read('codex/AGENTS.md').replace(/\s+/g, ' '), /`specs\/backlog\.md`.*`- \[x\]`.*new short name.*next ideas/);
 });

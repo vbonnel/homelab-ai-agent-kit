@@ -6,17 +6,20 @@ One command to build software using AI in your SWE projects:
 /feature <what you want, in plain words>
 ```
 
+- **Your request is the go-ahead**: the agent approves its own plan, builds, has the result reviewed in
+  one or two passes, merges it when the checks pass and hands you something to try. No question on the
+  way, unless it is blocked. You then mark the feature as done, or answer with what to improve (see
+  [Passes, approval, feedback](#passes-approval-feedback)).
 - **A small team for every change**: on a normal-size change, three read-only reviewer agents
-  (product, architect, QA) check the plan before you see it, and real decisions reach you as up
-  to 3 quick choices. Before the merge question, Claude Code's own `/code-review` reviews the
-  work in a fresh context (and `/security-review` for internet-facing projects), the agent takes
-  desktop and phone screenshots and looks at them, and a **Changes waiting** page sums it all up
-  for your phone (see [What each change goes through](#what-each-change-goes-through)).
+  (product, architect, QA) check the plan. Once it is built, fresh reviewers compare the result with your
+  request, Claude Code's own `/code-review` looks for bugs (and `/security-review` for internet-facing
+  projects), the agent takes desktop and phone screenshots and looks at them, and a **review page** keeps
+  the evidence (see [What each change goes through](#what-each-change-goes-through)).
 - **Model-agnostic builders**: Use your preferred agent—**Claude Code**, **Codex**, or **Gemini CLI**—to architect, write code, run tests, and update documentation directly in an isolated work copy.
 - **Specialist delegation (`consult`)**: Whenever you ask or authorize it, your
   primary agent can delegate read-only reviews, bug investigations, test suggestions, or approach comparisons to **Anthropic**, **OpenAI**, or **Google Gemini** models via direct API calls.
 - Everything happens in a separate **work copy** of your project. The real
-  project changes only when you say yes to the merge.
+  project changes only by `kit merge`, which refuses a version the agent did not review and approve.
 - Each project gets a **docs website** at `http://<container-IP>:4321`, updated
   after every merge. Its Mermaid diagrams are drawn by [pele](https://pele.run) when
   the website is built (no diagram code in the browser), in the Atlassian Design
@@ -129,25 +132,60 @@ What happens:
 | Step | Who | What |
 |---|---|---|
 | Plan | Builder Agent | reads the code, writes `specs/<name>.md` (goal, tasks, test plan, "Try it" steps) |
-| Team check | 3 reviewer agents | normal-size changes: product, architect and QA read the plan in parallel; up to 3 quick choices for you |
-| OK? | You | the plan in at most 10 lines; your phone buzzes |
+| Team check | 3 reviewer agents | normal-size changes: product, architect and QA read the plan in parallel |
+| Approval | Builder Agent | approves its plan, tells you in 5 lines what it builds, starts at once |
 | Build & Test | Builder Agent | tests first for logic, code in the work copy, loops until `scripts/test.sh` passes (systematic debugging when stuck) |
 | Docs | Builder Agent | updates docs website pages, including the test checklist |
-| Check | `/code-review`, screenshots | independent review in a fresh context, fixes; desktop and phone screenshots; every acceptance check ticked with its proof |
-| Merge | You | the **Changes waiting** page and "Try this" steps, then the yes/no prompt; yes = merges into the real project |
+| Pass 1 | fresh reviewers | the result against your request and each acceptance check, `/code-review`, screenshots; the agent verifies, fixes, proves |
+| Pass 2 | a fresh reviewer | only when something significant is left; never a third |
+| Merge | Builder Agent | records its decision for exactly this version, merges, checks the live result |
+| Handover | You | try it in 1-2 minutes (your phone buzzes): done, or say what to improve |
 
 One merge at a time per project: a second one waits (30 minutes at most), then is tested on top of the
 first. When the project changes while the tests run, they run again. If the restart after a merge
-(`scripts/after-merge.sh`) fails, the merge says **MERGED, BUT NOT LIVE**.
+(`scripts/after-merge.sh`) fails, the merge says **MERGED, BUT NOT LIVE**, and `kit features` shows the
+feature as blocked until a check says that it works.
 
 To undo a merged feature, just say: **"undo the last feature"**.
+
+### Passes, approval, feedback
+
+`kit iterate` keeps count and refuses what the rules forbid, for Claude, Codex or any other agent; the
+skill `iterate` says what to do. `kit iterate help` lists its commands.
+
+- **Passes.** A pass starts from a saved version whose tests pass. It notes that version (the checkpoint) and
+  writes the files a fresh reviewer needs: your request, the acceptance checks, the changes. Pass 2 runs only
+  when something significant is left, and its reviewer judges before reading the first conclusions. A pass that
+  breaks the tests and can't be repaired is undone alone; its work keeps a name in git (`refs/kit/undone/`).
+- **Approval.** `kit iterate approve` refuses while something is missing: an open issue, an acceptance check
+  without its `proof:`, tests that did not run on this version, a way to undo, the summary for you. `kit merge`
+  merges only the approved version (exit 14 otherwise). When the project changed meanwhile, it tests the two
+  together first. A merge that failed on a conflict, the tests or the docs needs its repair looked at
+  (`kit iterate recheck`).
+- **What still needs you.** What `AGENTS.md` or the kit's rules keep for you: a change to a real database, a new
+  package, a push, a deployment, a password. The agent asks for that one thing and the work shows as **Blocked**
+  (`kit iterate block`). To merge something it refuses, say so: `kit merge-anyway <name>` asks you first.
+- **Feedback.** Answer in the conversation with what to improve. `kit start --feedback <name>` makes `<name>-2`,
+  linked to the feature and its idea; it gets one focused pass and is merged the same way.
+- **Handover.** Always the same five parts: decisions you need to make, how to try it, what was built, what each
+  pass improved, open issues and suggestions. A project published by a separate step says "Merged, to publish".
+- **Numbers.** `kit iterate stats`: how many times you asked for a change per feature (one answer = one round),
+  the share without any, passes, blockers, merges. Features from before have no record: unknown.
+  Records: `.kit/iterate/<name>.json` in the project, never in git: dates, counts, versions, short notes.
+
+Your own rules win. A rule of yours that asks at `kit merge` is kept; `install.sh` and `kit doctor` say so. To
+have one project ask you before each merge, write it in its `AGENTS.md`, or add `"Bash(kit merge *)"` to
+`permissions.ask` in its `.claude/settings.json`.
+
+**Going back to the questions:** `git revert -m 1 <merge of "Feature: iterate">` in the kit, then `kit update` in
+each container. Work that was open at that moment goes on with the older steps.
 
 ### What each change goes through
 
 - **Team check** (normal-size changes). The agents `kit-product-reviewer`, `kit-architect-reviewer`
   and `kit-qa-reviewer` (in `claude/agents/`, linked into `~/.claude/agents/`) read the draft plan
-  and answer in 15 lines or fewer: MUST FIX, QUESTION FOR OWNER (with options), SUGGEST. They can
-  only read files and run on Sonnet, to spare your plan's limits. A request too big for one change
+  and answer in 15 lines or fewer: MUST FIX, DECISION (with options, for the agent), SUGGEST. In a review
+  pass they read the result the same way. They can only read files and run on Sonnet, to spare your plan's limits. A request too big for one change
   is split: the other parts wait in `specs/backlog.md`. A feature that builds one of those lines takes
   its name and ticks it (`- [x]`) before the merge.
 - **Independent review.** `/code-review` (level `low` for small changes, `medium` for normal ones,
@@ -162,10 +200,11 @@ To undo a merged feature, just say: **"undo the last feature"**.
 - **Browser check in the tests.** `kit shots --check` turns the same tool into a smoke test:
   `scripts/test.sh` starts the app on its own port and fails when a main page shows an error, a
   script or console error, a failed request, or is wider than a phone (pictures in `.kit/smoke/`).
-- **Changes waiting page.** `kit review` writes `.kit/review/<name>/` in the real project: the goal,
+- **Review page.** `kit review` writes `.kit/review/<name>/` in the real project: the summary, the goal,
   the "Try it" steps, the screenshots, the review notes, the last test run and the changes. The docs
-  website serves it at `http://<container-IP>:4321/_kit/review/<name>/` (all waiting changes at
-  `/_kit/review/`). Merging or throwing the work copy away moves it to `.kit/runs/<name>/review/`.
+  website serves it at `http://<container-IP>:4321/_kit/review/<name>/` (the changes not merged yet at
+  `/_kit/review/`). Merging or throwing the work copy away moves it to `.kit/runs/<name>/review/`, with the
+  result of the merge on top; its address stays the same.
   A docs server started before this kit version is restarted once by `kit review`; with no docs
   website, the page's file is given instead. The pages show the changes' code and test output to
   whoever can open the docs website: keep docs websites on the home network.
@@ -173,8 +212,8 @@ To undo a merged feature, just say: **"undo the last feature"**.
   of the app by hand. Each change adds its "Try it" steps and marks those a test also does.
 - **Own ports.** Each work copy owns 100 ports (`kit ports`: tests `+0..49`, previews `+50..99`);
   `kit test` gives `KIT_PORT_BASE` to `scripts/test.sh`, so several sessions can test at once.
-- **Phone alerts.** With Remote Control, the session sends a push notification when quick choices
-  or the plan wait for you, when a change is ready to merge, and when it is stuck.
+- **Phone alerts.** With Remote Control, the session sends a push notification when a result can be
+  tried, and when it is blocked.
 - **superpowers.** If the [superpowers](https://github.com/obra/superpowers) plugin is installed,
   `/feature` stays the process and uses four of its skills at fixed steps:
   test-driven-development, systematic-debugging, receiving-code-review and
@@ -255,14 +294,17 @@ or maths in labels show as plain text.
 | `kit doctor` | checks that everything is installed and configured |
 | `kit version` | shows installed kit version |
 | `kit status` | lists work copies in progress (with their ports) |
-| `kit features [--all] [--json]` | where every feature stands: in progress, waiting for your yes, merged but to publish, live, undone. Read from git, not from the specs' `Status:` line. With the number of the idea it came from, when the request started with one (`/feature [W-17] ...`) |
+| `kit features [--all] [--json]` | where every feature stands: in progress, blocked (needs you), merged but to publish, live, undone. Read from git, not from the specs' `Status:` line. With the number of the idea it came from, when the request started with one (`/feature [W-17] ...`) |
 | `kit homelab-docs` | the session `/feature` tells when a change alters the homelab, or `none` (see `HOMELAB_DOCS_SESSION`) |
 | `kit published` | notes the current version as live: last line of your own deploy script, with `PUBLISH=manual` |
 | `kit ports` | the work copy's own ports (`KIT_PORT_BASE`) |
 | `kit shots <address>` | desktop and phone screenshots into `.kit/shots/` |
 | `kit shots --check <address>...` | the same pictures as a smoke test (for `scripts/test.sh`): fails on an HTTP error, a script or console error, a failed request or a page wider than a phone |
 | `kit shots setup` | installs the kit's screenshot tool (playwright-core and Chromium) once per container |
-| `kit review [<name>]` | writes the "Changes waiting" page (served by the docs website at `/_kit/review/`) |
+| `kit review [<name>]` | writes the review page (served by the docs website at `/_kit/review/`) |
+| `kit iterate [status]` | the review passes of a feature, the agent's approval, the handover; `stats` for the numbers |
+| `kit start --feedback <name>` | a work copy for what you want improved in a merged feature |
+| `kit merge-anyway <name>` | merges what `kit merge` refuses, when you say so |
 | `consult models` | shows configured delegation providers, approved models, and key status |
 | `consult scope status` | shows whether session delegation is active or off |
 | `consult usage` | shows token and estimated cost usage for specialist calls |
@@ -285,14 +327,16 @@ prompts/                    prompts for consult (review, investigate, tests, com
 claude/CLAUDE.md            global rules for Claude (linked into ~/.claude/CLAUDE.md)
 claude/settings.json        permissions, context size and skill list for Claude (merged into ~/.claude/settings.json)
 claude/skills/feature/      the /feature command
+claude/skills/iterate/      the review passes and your feedback (used by /feature)
 claude/skills/consult/      the /consult command for specialist delegation
 claude/skills/init-project/ the /init-project command + project templates (AGENTS.md, REVIEW.md, test.sh...)
 claude/skills/illustration/ how to build an interactive illustration (loaded only when a task needs one)
-claude/agents/              read-only reviewer agents for /feature's team check (product, architect, QA)
+claude/agents/              read-only reviewer agents for the plan and for the result (product, architect, QA)
 codex/AGENTS.md             global rules for Codex (linked into ~/.codex/AGENTS.md)
+codex/agent-kit.rules       lets Codex run `kit merge` without a question (copied to ~/.codex/rules/)
 templates/docs/             the standard docs website (Starlight, diagrams drawn by pele, diagram and picture zoom, SVG and code copy, version pill, page actions, Export button, Edit button, picture checks)
 lib/                        helpers (consult.mjs, docs web server and its page saving, docs upgrade, settings merge,
-                            review-page.mjs for kit review, features.mjs for kit features, shots.mjs for kit shots,
+                            review-page.mjs for kit review, iterate.mjs for kit iterate, features.mjs for kit features, shots.mjs for kit shots,
                             illustration-check.mjs for kit docs illustrations check)
 ```
 

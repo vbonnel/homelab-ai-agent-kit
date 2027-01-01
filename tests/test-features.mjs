@@ -46,7 +46,7 @@ function project({ agentkit } = {}) {
     must(['save', name], wt(name));
   };
   // Built and merged with the real kit, the spec still saying "ready to merge" as it does today
-  const merge = (name, idea) => { open(name, 'ready to merge', undefined, idea); must(['merge', name]); return git('rev-parse', 'HEAD'); };
+  const merge = (name, idea) => { open(name, 'ready to merge', undefined, idea); must(['merge-anyway', name]); return git('rev-parse', 'HEAD'); };
   const undo = (hash) => { git('revert', '-m', '1', '--no-edit', hash); return git('rev-parse', 'HEAD'); };
   const features = () => JSON.parse(must(['features', '--json'])).features;
   const state = (name) => features().find((f) => f.name === name)?.state;
@@ -108,7 +108,7 @@ test('a feature keeps the number of its idea: open, live, undone', () => {
   p.open('dark-mode', 'plan ready', 'Dark mode', 'W-17');
   assert.deepEqual(idea(), [['waiting', 'W-17', 'Dark mode']]);
   assert.match(p.must(['features']), /dark-mode \(Dark mode\) \[W-17\]/);
-  p.must(['merge', 'dark-mode']);
+  p.must(['merge-anyway', 'dark-mode']);
   assert.deepEqual(idea(), [['live', 'W-17', 'Dark mode']]);
   p.undo(p.git('rev-parse', 'HEAD'));
   assert.deepEqual(idea(), [['undone', 'W-17', 'Dark mode']], 'its spec is gone from the project: read from its merge');
@@ -265,8 +265,8 @@ test('kit features changes nothing in the project', () => {
   assert.equal(picture(), before);
 });
 
-test('/feature marks the plan question; settings, help and README know the commands', () => {
-  assert.match(read('claude/skills/feature/SKILL.md'), /`Status: plan ready`/);
+test('/feature marks its own approval of the plan; settings, help and README know the commands', () => {
+  assert.match(read('claude/skills/feature/SKILL.md'), /`Plan approved: by the agent, <date>` and\s+`Status: approved`/);
   const s = JSON.parse(read('claude/settings.json')).permissions;
   for (const rule of ['Bash(kit features)', 'Bash(kit features *)']) assert.ok(s.allow.includes(rule), rule);
   assert.ok(s.ask.includes('Bash(kit published*)'));
@@ -278,7 +278,8 @@ test('/feature marks the plan question; settings, help and README know the comma
   assert.ok(read('README.md').includes('PUBLISH=manual'));
 });
 
-test('Codex is told the same statuses, so its features also show as waiting for the owner', () => {
+test('Codex is told the same statuses: none that reads as waiting for the owner, but when blocked', () => {
   const rules = read('codex/AGENTS.md');
-  for (const line of ['`Status: plan ready`', '`Status: building`', '`Status: ready to merge`']) assert.ok(rules.includes(line), line);
+  for (const line of ['`planning`', '`approved`', '`building`', '`review pass 1`', '`merging`', 'kit iterate block']) assert.ok(rules.includes(line), line);
+  for (const file of ['codex/AGENTS.md', 'claude/skills/iterate/SKILL.md']) assert.doesNotMatch(read(file), /plan ready|ready to merge/, file);
 });

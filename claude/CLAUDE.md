@@ -10,10 +10,15 @@ project on this machine.
   "the real project" (the main project folder), "merge" (put a finished
   feature into the real project).
 - Don't ask "should I commit?". Saving happens automatically inside work copies.
+- The owner's request is the go-ahead: you approve the plan and, once the checks pass, the merge
+  (`kit iterate approve`, `kit merge`). Ask only when blocked: a permission kept for the owner below
+  or in AGENTS.md, or a fact no default fits. A project rule that keeps more for the owner wins.
 
 ## How changes are made
 - Any change to a project's code, docs or config goes through the `/feature`
   skill, even if the owner didn't type /feature. Small fixes get a tiny plan.
+- The owner answers a finished feature with something to improve: the `iterate` skill, "Feedback".
+  Only the owner says that a feature is done.
 - /feature work happens in a work copy, entered and left as the /feature skill
   describes. Work copies are removed only by `kit merge` or `kit discard`, never by hand.
 - New projects, or projects without AGENTS.md: suggest `/init-project` first.
