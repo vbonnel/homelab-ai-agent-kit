@@ -62,6 +62,9 @@ Every step re-reads the whole conversation, so what enters it is paid for again 
   `sed -n 'a,bp'`). Never `cat` a whole long file, log, diff or code map.
 - PDFs: `pdftotext file.pdf - | grep -n ...`, or Read with `pages`; never a whole PDF.
 - A big reading job (many files, long logs, web pages): give it to a subagent that returns only
-  the answer.
+  the answer. Choose one with few tools (Explore, the `kit-...` reviewers): a `general-purpose` one starts with
+  every tool and costs several times more.
+- A picture is read once; after a fix, only the new one.
+- Long command output: keep what answers the question (`| tail -20`, `grep -n`).
 - One task per session. After a merge, or when the owner comes back after more than an hour,
   say in one line that a fresh session (`/clear`) is cheaper than continuing this one.

@@ -86,8 +86,8 @@ little time and often works from a phone: short plain messages, no git jargon.
 
 ## Step 2 - Plan (you, then the team)
 1. Understand the request and the code: AGENTS.md (already loaded), the code
-   map it points to, and the relevant files. Use an Explore subagent for wide
-   searches.
+   map it points to, and the relevant files: `grep -n` first, then the parts that matter; a
+   file of more than 300 lines is not read whole. Use an Explore subagent for wide searches.
 2. Size it:
    - **small**: a fix or tweak, a few files, no database change;
    - **normal**: anything else;
@@ -116,7 +116,8 @@ little time and often works from a phone: short plain messages, no git jargon.
    "AGENTS.md is in the project folder". (Those agent types missing: one Plan
    agent asked for the three views, same answer format.) Then:
    - fix every MUST FIX in the spec; take the SUGGEST lines you agree with;
-   - write `## Team check`: 2-6 lines, what changed because of whom;
+   - write `## Team check`: 2-6 lines, what changed because of whom, in the owner's words: they get
+     these lines with the result, to see what this check was good for;
    - DECISION lines: you decide, the recommended option unless the code or the request
      says otherwise, and write it under Assumptions. BLOCKER lines: check that they are one.
 5. Approve the plan: read it once more against the request (each thing asked has a change and an
@@ -205,8 +206,10 @@ check below runs, what to do with the findings, and when to stop. Each review ru
      `specs/backlog.md`.
 2. **Security**: when AGENTS.md says `Internet-facing: yes`, or the change touches
    logins, permissions, uploads, or user input that reaches a database, a shell
-   or a page, also run the Skill tool with skill `security-review`. What it finds with
-   high confidence is significant; note the rest in `## Review`.
+   or a page, also start a `kit-security-reviewer` agent with BRIEF and CHANGES
+   (`Internet-facing: yes`: with `model: opus`). What someone could really do with it is
+   significant. (Not the built-in `security-review` skill: it needs a copy of the project
+   on GitHub to compare with, and an agent with every tool costs several times more.)
 3. **Screens**: when the change shows on a screen (or a printout / PDF) and
    AGENTS.md has "How to preview a work copy":
    - `kit ports`; start the preview as AGENTS.md says, on a port of the preview
@@ -215,7 +218,8 @@ check below runs, what to do with the findings, and when to stop. Each review ru
    - `kit shots http://127.0.0.1:<port>/<page> ...` (desktop and phone; `--name`
      for a clear name, `--full` for a long page). Exit 3 (no Playwright): run
      `kit shots setup` once (it asks the owner: when they can't answer, go on without), then again.
-   - Look at every picture with the Read tool: the change is there; nothing cut,
+   - Look at every picture once with the Read tool (they stay in the conversation; after a fix, only at
+     the new ones): the change is there; nothing cut,
      overlapping or unreadable; the phone layout works; colours and fonts follow
      the project. Fix and take them again until they look right.
    - Stop the preview. No preview instructions: skip the screenshots and say so
@@ -262,7 +266,8 @@ check below runs, what to do with the findings, and when to stop. Each review ru
    - `to-publish`: the project publishes by a separate step (`PUBLISH=` in `.agentkit`) or still needs a
      restart that is the owner's. Say "Merged, to publish", never "live", until that step is done and checked.
    - `none`: nothing runs from this project.
-   It prints the facts for the handover: version, undo, passes, and `EVIDENCE:`, the page's address.
+   It prints the facts for the handover: version, undo, what each pass found and used, and `EVIDENCE:`,
+   the page's address.
 5. Left for the owner, said under "Decisions I need to make":
    - A database change that is applied by hand after the merge: what it does, and that you apply it
      when they say so, following "Applying database changes" in AGENTS.md.
@@ -285,7 +290,12 @@ check below runs, what to do with the findings, and when to stop. Each review ru
       is a preview and not the live app.
    3. **What was built**: what they will notice; merged and live, or "Merged, to publish"; how to undo it
       ("say: undo the last feature", and the data to recover, if any).
-   4. **What each pass improved**: the fixes and their proof, the evidence page; why pass 2 ran or not.
+   4. **What each pass improved**: always, from what `kit iterate handover` printed, in the owner's language:
+      - the check of the plan: what it changed;
+      - each pass: its verdict ("Worth it: ..."), then each problem: what it was, who found it, fixed or
+        not, the proof; the `By reviewer` and `Tokens of this pass` lines;
+      - why pass 2 ran or was skipped; the tokens of the whole feature, in one line; the evidence page.
+      Never leave out a pass that found nothing, nor one that was not worth it: say so.
    5. **Open issues and suggestions**: what is wrong and stays so, apart from ideas.
    Last line: "Something to improve? Say it here. Else mark it as done. A new task is cheaper in a fresh
    session (/clear)."

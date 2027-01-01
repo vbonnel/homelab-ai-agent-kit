@@ -12,8 +12,7 @@ One command to build software using AI in your SWE projects:
   [Passes, approval, feedback](#passes-approval-feedback)).
 - **A small team for every change**: on a normal-size change, three read-only reviewer agents
   (product, architect, QA) check the plan. Once it is built, fresh reviewers compare the result with your
-  request, Claude Code's own `/code-review` looks for bugs (and `/security-review` for internet-facing
-  projects), the agent takes desktop and phone screenshots and looks at them, and a **review page** keeps
+  request, Claude Code's own `/code-review` looks for bugs (and a security reviewer where that matters), the agent takes desktop and phone screenshots and looks at them, and a **review page** keeps
   the evidence (see [What each change goes through](#what-each-change-goes-through)).
 - **Model-agnostic builders**: Use your preferred agent—**Claude Code**, **Codex**, or **Gemini CLI**—to architect, write code, run tests, and update documentation directly in an isolated work copy.
 - **Specialist delegation (`consult`)**: Whenever you ask or authorize it, your
@@ -136,7 +135,7 @@ What happens:
 | Approval | Builder Agent | approves its plan, tells you in 5 lines what it builds, starts at once |
 | Build & Test | Builder Agent | tests first for logic, code in the work copy, loops until `scripts/test.sh` passes (systematic debugging when stuck) |
 | Docs | Builder Agent | updates docs website pages, including the test checklist |
-| Pass 1 | fresh reviewers | the result against your request and each acceptance check, `/code-review`, screenshots; the agent verifies, fixes, proves |
+| Pass 1 | fresh reviewers | the result against your request and each acceptance check, `/code-review`, screenshots; the agent verifies, fixes, proves, and notes what each reviewer found |
 | Pass 2 | a fresh reviewer | only when something significant is left; never a third |
 | Merge | Builder Agent | records its decision for exactly this version, merges, checks the live result |
 | Handover | You | try it in 1-2 minutes (your phone buzzes): done, or say what to improve |
@@ -168,14 +167,20 @@ skill `iterate` says what to do. `kit iterate help` lists its commands.
 - **Feedback.** Answer in the conversation with what to improve. `kit start --feedback <name>` makes `<name>-2`,
   linked to the feature and its idea; it gets one focused pass and is merged the same way. What you change
   before the merge gets one focused pass too (`kit iterate answered`).
+- **What each pass achieved.** Every finished feature says, for the check of the plan and for each pass: whether it was
+  worth it (a significant problem repaired, small improvements only, or nothing to fix), each problem with who
+  found it and its proof, what each reviewer brought, and its share of the tokens. The agent writes one line per finding
+  in the plan; the kit counts them, and refuses a pass whose findings are missing. Same text on the evidence page and
+  in `kit iterate status <name>`.
 - **Handover.** Always the same five parts: decisions you need to make, how to try it, what was built, what each
   pass improved, open issues and suggestions. A project published by a separate step says "Merged, to publish".
 - **Cut short.** A session that ended between the merge and the handover: `kit status` names the feature, and
   `/feature continue` finishes it. `kit features` says when a live result was not checked yet.
 - **Numbers.** `kit iterate stats`: how many times you asked for a change per feature (one answer = one round; the
   repair of a result that did not work live is not one),
-  the share without any, passes, blockers, merges. Features from before have no record: unknown.
-  Records: `.kit/iterate/<name>.json` in the project, never in git: dates, counts, versions, short notes.
+  the share without any, passes, blockers, merges; the tokens of a feature and the part of the review passes; for each
+  reviewer, what it found, what nobody else saw, and what it costs. Features from before have no record: unknown.
+  Records: `.kit/iterate/<name>.json` in the project, never in git: dates, counts, versions, short notes, tokens.
 
 Your own rules win. A rule of yours that asks at `kit merge` is kept; `install.sh` and `kit doctor` say so. To
 have one project ask you before each merge, write it in its `AGENTS.md`, or add `"Bash(kit merge *)"` to
@@ -194,8 +199,9 @@ each container. Work that was open at that moment goes on with the older steps.
   its name and ticks it (`- [x]`) before the merge.
 - **Independent review.** `/code-review` (level `low` for small changes, `medium` for normal ones,
   `high` for database changes or internet-facing projects) reviews the work copy's branch, following
-  the project's `REVIEW.md`. `/security-review` runs too when `AGENTS.md` says `Internet-facing: yes`
-  or the change touches logins, uploads or user input.
+  the project's `REVIEW.md`. The read-only `kit-security-reviewer` runs too when `AGENTS.md` says
+  `Internet-facing: yes` (then on Opus) or the change touches logins, uploads or user input. (Claude Code's own
+  `/security-review` needs a copy of the project on GitHub to compare with, which many projects don't have.)
 - **Screenshots.** When the change shows on a screen and `AGENTS.md` says how to preview a work copy,
   the agent starts it with throwaway data and runs `kit shots` (desktop 1440x900, phone 390x844), then
   looks at the pictures. `kit shots` uses the project's own Playwright, or the kit's copy installed once
@@ -335,12 +341,12 @@ claude/skills/iterate/      the review passes and your feedback (used by /featur
 claude/skills/consult/      the /consult command for specialist delegation
 claude/skills/init-project/ the /init-project command + project templates (AGENTS.md, REVIEW.md, test.sh...)
 claude/skills/illustration/ how to build an interactive illustration (loaded only when a task needs one)
-claude/agents/              read-only reviewer agents for the plan and for the result (product, architect, QA)
+claude/agents/              read-only reviewer agents for the plan and for the result (product, architect, QA, security)
 codex/AGENTS.md             global rules for Codex (linked into ~/.codex/AGENTS.md)
 codex/agent-kit.rules       lets Codex run `kit merge` without a question (copied to ~/.codex/rules/)
 templates/docs/             the standard docs website (Starlight, diagrams drawn by pele, diagram and picture zoom, SVG and code copy, version pill, page actions, Export button, Edit button, picture checks)
 lib/                        helpers (consult.mjs, docs web server and its page saving, docs upgrade, settings merge,
-                            review-page.mjs for kit review, iterate.mjs for kit iterate, features.mjs for kit features, shots.mjs for kit shots,
+                            review-page.mjs for kit review, iterate.mjs, pass-report.mjs and tokens.mjs for kit iterate, features.mjs for kit features, shots.mjs for kit shots,
                             illustration-check.mjs for kit docs illustrations check)
 ```
 
@@ -369,7 +375,22 @@ have not set them yourself:
 
 `CLAUDE.md` adds "Keep the context small" (read ranges, not whole files; PDFs through `pdftotext`;
 big reading jobs to a subagent; one task per session), and `/feature` ends by saying that a new task
-is cheaper in a fresh session (`/clear`). To keep a skill, set it to `"on"` in your own
+is cheaper in a fresh session (`/clear`).
+
+The review passes are kept cheap too:
+- Reviewers run on Sonnet with three read-only tools: such a helper starts at about 11,000 tokens, one with every tool
+  at 45,000, and both are read again at each of its steps. Each stops after 30 steps.
+- A reviewer starts only when its subject changed, and a long change is split into code, tests and docs, so that
+  each one reads what it needs. Pictures are looked at once.
+- Pass 2 runs only for something significant, with one reviewer.
+
+**How tokens are counted.** Claude Code and Codex note the tokens of each call in their session files on the machine;
+`kit iterate` adds them up between the steps of a feature (`lib/tokens.mjs`). No model is asked and nothing is sent.
+Amounts are at list prices, to compare one step with another: a subscription is not billed this way. For Codex
+only the shares are given. Those files are internal to both tools: when they can't be read, the kit says "not
+measured" and goes on.
+
+To keep a skill, set it to `"on"` in your own
 `~/.claude/settings.json`: the kit never overwrites a value you set.
 
 ## Settings (per project)

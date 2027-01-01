@@ -20,34 +20,45 @@ the next step: start there in a resumed session.
 ## A pass
 Before pass 1: the feature is complete, docs included, all is saved, `kit test` passes.
 
-1. `kit iterate begin 1`. It notes the version to come back to and writes two files for the reviewers:
-   `BRIEF:` (the request, the acceptance checks, the last test run) and `CHANGES:`. The change shows on a
-   screen: take the screenshots now (/feature Step 5, 3), the reviewers get them.
+1. `kit iterate begin 1`. It notes the version to come back to and writes the files for the reviewers:
+   `BRIEF:` (the request, the acceptance checks, the last test run) and `CHANGES:`; a long change has its tests
+   and docs apart, as `TESTS:` and `DOCS:`. It also prints the form of a finding (point 4). The change shows on
+   a screen: take the screenshots now (/feature Step 5, 3), the reviewers get them.
 2. **Fresh reviewers**, in parallel, each in its own context. Never your own opinion of your own work.
    - Always: the code review of /feature Step 5, and `kit-qa-reviewer` on the result: does it do what the
      owner asked, and is each acceptance check true?
-   - `kit-product-reviewer` when something visible changes; `kit-architect-reviewer` when an interface, a
-     data format or several parts change; the security review when /feature Step 5 calls for it.
-   - Prompt each with: "Review the result, not the plan", the paths of BRIEF and CHANGES, the screenshots'
-     paths when there are some, and "AGENTS.md is in the project folder".
+   - `kit-product-reviewer` when something visible changes. `kit-architect-reviewer` only when something that
+     other code or stored data relies on changes: a data format, an API, a shared function.
+     `kit-security-reviewer` when /feature Step 5 calls for it.
+   - Each reviewer costs tokens whether it finds something or not: start the ones whose subject really
+     changed, none "to be sure". `kit iterate stats` says what each one brought so far.
+   - Prompt each with: "Review the result, not the plan", the paths of BRIEF and CHANGES, TESTS for `qa`,
+     DOCS for `product`, the screenshots' paths for `product` (for `qa` only when a check is about the look),
+     and "AGENTS.md is in the project folder".
 3. **You verify.** A finding is a claim: check it in the code or by running it. Confirmed ones are
    - **significant**: a part of the request or an acceptance check not met, a bug, a risk for data or
      security, a flow that would confuse the owner. Fix them: a test that fails first when it is a bug.
    - **minor**: fix it when it is quick and safe, else it is a suggestion.
    - A new idea is never built here: write it down for the handover.
    Wrong ones get one line saying why.
-4. `kit test`; take the screenshots of changed screens again; tick each acceptance check with its
-   `proof:`. Never delete, skip or weaken a test to get there. Write `## Review` in the spec: a line per
-   confirmed finding (pass, fixed or not, proof). `kit save "pass 1: <name>"`.
-5. `kit iterate end --reviewers code,qa,... --fixed <n> --remaining <significant ones left> "<the main fix>"`.
-   Name only reviewers that really ran.
+4. `kit test`; take the screenshots of the screens these fixes changed again, and look at those only; tick each
+   acceptance check with its `proof:`. Never delete, skip or weaken a test to get there. Write `## Review` in the
+   spec, **one line per finding, in this form** (the kit reads it and the owner gets it word for word):
+   `- P1 | significant | fixed | product, code | The list stayed empty after a search | test "comes back"`
+   - `significant` or `minor`; `fixed`, `left` (not fixed: say why) or `wrong` (not true: say why).
+   - Who found it: every reviewer that said it, `agent` or `tests` when none did. What was wrong: what the owner would
+     have met, in their words, no code. Two reviewers, one problem: one line.
+   - Be honest about the weight. It is how the owner sees whether a pass was worth its tokens.
+   `kit save "pass 1: <name>"`.
+5. `kit iterate end --reviewers code,qa,... "<the main fix>"`. Name only reviewers that really ran. It counts the
+   lines itself and prints what the pass achieved and used. Nobody found anything: add `--fixed 0 --remaining 0`.
 
 **The fixes break the tests** and repairing them fails: `kit iterate undo --reviewers ... --remaining <n> "<why>"`
 takes back this pass alone, then `kit test`.
 
 **Pass 2, only when something significant remains**: `kit iterate begin 2`. One fresh reviewer, of the kind
 that fits what remains: BRIEF tells it to judge by itself before it reads the earlier conclusions. Fix, test,
-save, `kit iterate end` once more.
+write its `P2` lines (also what became of the problem it ran for), save, `kit iterate end` once more.
 
 **Stop** when nothing significant remains. There is never a third pass: when something significant is
 left after pass 2, or a check can't be made, or the change can't be undone safely, it is blocked.
