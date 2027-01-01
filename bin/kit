@@ -321,8 +321,8 @@ cmd_diff() {
 keep_runs() { # $1=main $2=work copy $3=name
   local f bad=0 to="$1/.kit/runs/$3"
   [ -d "$2/.kit/runs" ] && mkdir -p "$to" && cp -a "$2/.kit/runs/." "$to/" 2>/dev/null
-  for f in build-report.md review-report.md docs-report.md consult-report.md pass-1 pass-2 test-output.txt; do
-    [ -e "$2/.kit/$f" ] || continue
+  for f in build-report.md review-report.md docs-report.md consult-report.md test-output.txt "$2"/.kit/pass-*; do
+    f="${f##*/}"; [ -e "$2/.kit/$f" ] || continue
     mkdir -p "$to" && rm -rf "${to:?}/$f" && cp -a "$2/.kit/$f" "$to/" 2>/dev/null || bad=1
   done
   exclude_add "/.kit/" 2>/dev/null || true
@@ -336,6 +336,8 @@ iterate() {
 }
 cmd_iterate() {
   need_repo
+  # What the other kit commands note is theirs alone: by hand, it would approve a version or give passes back
+  case "${1:-}" in gate|started|note|merged|feedback|pending) die "'kit iterate $1' is for kit itself. See: kit iterate help" ;; esac
   iterate "$@" || exit $?
   [ "${1:-}" = handover ] && [ -f "$(main_root)/.kit/runs/$2/review/index.html" ] && say "EVIDENCE: $(review_url "$(main_root)" "$2")"
   return 0
@@ -344,8 +346,9 @@ cmd_iterate() {
 already_merged() { # $1=name: a session that resumes after the merge must not fail, nor merge twice
   local version; version="$(iterate merged "$1")"
   [ -n "$version" ] || return 1
-  say "ALREADY MERGED: '$1' is in the real project (version $version). Nothing to do."
+  say "ALREADY MERGED: '$1' is in the real project (version $version). Nothing to merge."
   say "UNDO: ask Claude \"undo the last feature\" (it will run: git revert -m 1 $version)"
+  iterate status "$1" | sed -n 's/^Next: /NEXT: /p'
 }
 
 # Without the agent's approval, when the owner says so. A command of its own, so that the permission
@@ -378,7 +381,10 @@ cmd_merge() {
   [ -z "$(git -C "$wt" status --porcelain)" ] || { git -C "$wt" status --short >&2; die "The work copy has unsaved edits. Save them first (kit save)." 9; }
   # Merged already by a run that was cut short: only the last step is left
   local merged; merged="$(git -C "$main" log --first-parent --merges --grep="^Feature: $name\$" --format='%H %P' "$target" | awk -v tip="$(git -C "$wt" rev-parse HEAD)" '$3 == tip { print $1; exit }')"
-  if [ -n "$merged" ]; then :
+  if [ -n "$merged" ]; then
+    local undone; undone="$(git -C "$main" log -n1 --format=%H --grep="^This reverts commit $merged" "$target")"
+    [ -z "$undone" ] || [ -n "$(git -C "$main" log -n1 --format=%H --grep="^This reverts commit $undone" "$target")" ] \
+      || die "'$name' was merged, then undone. To have it back: git revert $undone. Nothing was changed." 5
   elif [ $MERGE_ANYWAY -eq 1 ]; then iterate note "$name" anyway
   else iterate gate "$name" || exit 14
   fi

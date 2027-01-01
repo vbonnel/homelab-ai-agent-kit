@@ -111,6 +111,25 @@ test('a session that resumes after the merge does not merge twice; an undone mer
   assert.equal(p.git('rev-parse', 'HEAD'), before);
   p.git('revert', '-m', '1', '--no-edit', before);
   p.no(['merge', 'search'], undefined, /No work copy/);
+  for (const name of ['../iterate/search', 'Search', '']) p.no(['iterate', 'handover', name, '--live', 'none'], undefined, /Not the name/);
+});
+
+test('a merge cut short, then undone: said, and the work copy stays', () => {
+  const p = project();
+  p.approved('search');
+  p.git('merge', '-q', '--no-ff', '-m', 'Feature: search', p.git('rev-parse', 'feature/search'));
+  p.git('revert', '-m', '1', '--no-edit', 'HEAD');
+  p.no(['merge', 'search'], undefined, /was merged, then undone/);
+  assert.ok(existsSync(p.wt('search')));
+});
+
+test('an answer before the merge: the handover tells all the passes, and the evidence of each is kept', () => {
+  const p = project();
+  p.built('search'); p.pass('search', 1, { fixed: 3 });
+  p.must(['iterate', 'answered', 'bigger'], 'search'); p.change('search', 'big.txt'); p.must(['test'], 'search'); p.pass('search', 1, { by: 'qa' });
+  p.must(['iterate', 'approve'], 'search'); p.must(['merge', 'search']);
+  assert.match(p.must(['iterate', 'handover', 'search', '--live', 'none']), /Pass 1: 3 fixed[\s\S]*The owner said: bigger\n +Pass 1: 0 fixed/);
+  for (const d of ['pass-1', 'pass-2']) assert.ok(existsSync(join(p.P, '.kit/runs/search', d, 'brief.md')), d);
 });
 
 test('a merge cut short before its restart is finished, not repeated', () => {
@@ -150,6 +169,8 @@ test('a failed restart is never live: said at the merge, in kit features, until 
   assert.equal(p.no(['merge', 'search'], undefined, /MERGED, BUT NOT LIVE/).status, 13);
   assert.deepEqual([p.feature('search').state, p.feature('search').waitingFor], ['waiting', 'blocked']);
   assert.match(p.must(['features']), /Blocked, needs you[\s\S]*not working live/);
+  assert.match(p.must(['merge', 'search']), /ALREADY MERGED[\s\S]*NEXT: scripts\/after-merge\.sh failed/);
+  for (const live of ['none', 'to-publish']) p.no(['iterate', 'handover', 'search', '--live', live], undefined, /after-merge\.sh failed/);
   assert.match(p.must(['iterate', 'handover', 'search', '--live', 'failed', 'the service does not start']), /NOT WORKING LIVE: the service does not start/);
   assert.match(p.feature('search').blocked, /the service does not start/);
   p.must(['iterate', 'handover', 'search', '--live', 'ok', 'restarted by hand, the page answers']);
@@ -185,6 +206,18 @@ test('a separate publication: merged at once, "to publish" until it is published
   p.no(['iterate', 'handover', 'search', '--live', 'ok', 'looks good'], undefined, /--live to-publish/);
   assert.match(p.must(['iterate', 'handover', 'search', '--live', 'to-publish']), /Live: Merged, to publish/);
   assert.equal(p.feature('search').state, 'to-publish');
+  p.must(['published']);
+  p.must(['iterate', 'handover', 'search', '--live', 'ok', 'the site shows it']);
+  assert.equal(p.feature('search').state, 'live');
+});
+
+test('a separate publication whose restart fails: blocked, and not called live before it is published', () => {
+  const p = project({ agentkit: 'PUBLISH=manual\n' });
+  p.afterMerge('exit 5');
+  p.approved('search'); p.kit(['merge', 'search']);
+  p.must(['iterate', 'handover', 'search', '--live', 'failed', 'the preview does not start']);
+  assert.match(p.feature('search').blocked, /the preview does not start/);
+  p.no(['iterate', 'handover', 'search', '--live', 'ok', 'fixed by hand'], undefined, /published by a separate step/);
   p.must(['published']);
   p.must(['iterate', 'handover', 'search', '--live', 'ok', 'the site shows it']);
   assert.equal(p.feature('search').state, 'live');

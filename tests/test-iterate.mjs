@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { project as anyProject } from './helpers/iterate-project.mjs';
+import { project as anyProject, read } from './helpers/iterate-project.mjs';
 
 const project = (options) => anyProject({ ports: '39000', ...options });
 
@@ -116,7 +116,7 @@ test('a pass that breaks the tests is undone alone: the earlier work and the not
   p.onMain('other.txt', 'from another session\n');
   p.git('-C', p.wt('search'), 'merge', '-q', '-m', 'bring in main', 'main');
   p.change('search', 'broken'); p.change('search', 'app.txt', 'spoiled\n');
-  p.spec('search', { Review: 'pass 1: the repair failed' });
+  p.spec('search', { Review: 'pass 1: the repair failed', 'Acceptance checks': '- [x] Typing filters the list. proof: test "filters"\n- [x] The repair holds. proof: test "broken"' });
   writeFileSync(join(p.wt('search'), 'not-saved.txt'), 'x\n');
   assert.notEqual(p.kit(['test'], 'search').status, 0);
   p.no(['iterate', 'end', '--reviewers', 'code,qa', '--fixed', '1', '--remaining', '0'], 'search', /last kit test failed|unsaved/);
@@ -128,7 +128,10 @@ test('a pass that breaks the tests is undone alone: the earlier work and the not
   assert.equal(p.git('show', `${out.match(/kept in version (\w+)/)[1]}:not-saved.txt`), 'x');
   assert.equal(p.git('for-each-ref', '--format=x', 'refs/kit/undone/'), 'x', 'git never cleans it up');
   p.no(['iterate', 'approve'], 'search', /the last kit test failed/);
-  p.must(['test'], 'search'); p.must(['iterate', 'approve'], 'search'); p.must(['merge', 'search']);
+  p.must(['test'], 'search');
+  p.no(['iterate', 'approve'], 'search', /not proved: The repair holds/); // ticked in the pass that is gone
+  p.spec('search'); p.must(['save', 'proofs again'], 'search');
+  p.must(['iterate', 'approve'], 'search'); p.must(['merge', 'search']);
   assert.ok(existsSync(join(p.P, 'other.txt')), 'the work of the other session is not taken back by the merge');
 });
 
@@ -154,6 +157,15 @@ test('something significant is left: not one more pass on the agent\'s word that
   p.no(['iterate', 'answered', 'go on'], 'search', /the owner was not told/);
 });
 
+test('blocked in the middle of a conflict: nothing half done is saved', () => {
+  const p = project();
+  p.built('search'); p.change('search', 'app.txt', 'mine\n'); p.onMain('app.txt', 'theirs\n');
+  assert.throws(() => p.git('-C', p.wt('search'), 'merge', 'main'));
+  p.no(['iterate', 'block', 'which one?'], 'search', /half resolved/);
+  p.git('-C', p.wt('search'), 'merge', '--abort');
+  p.must(['iterate', 'block', 'which one?'], 'search');
+});
+
 test('blocked before the plan is written: shown with the reason all the same', () => {
   const p = project();
   p.must(['start', 'search']);
@@ -170,9 +182,28 @@ test('an approval needs proof of each check, a way back, a summary, and the owne
   p.pass('search', 1);
   const { all } = p.no(['iterate', 'approve'], 'search', /NOT APPROVED/);
   for (const why of [/not proved: Works on a phone/, /ticked without "proof: \.\.\.": Says so when empty/, /how to undo/, /no summary/, /Permission/]) assert.match(all, why);
+  for (const none of ['', ' none', ' none needed.', ' not needed', ' <what the owner allowed>']) {
+    p.spec('search', {}, `Database change: yes - a new column\nPermission:${none}\nRestart needed after merge: no`); p.must(['save', 'notes'], 'search');
+    p.no(['iterate', 'approve'], 'search', /a database change/);
+  }
   p.spec('search', {}, 'Database change: yes - a new column\nPermission: "yes, go on", the owner, 2027-01-01');
   p.must(['save', 'notes'], 'search');
   p.must(['iterate', 'approve'], 'search'); // notes in specs/ need no new test or review
+});
+
+test('the template\'s own words are no way back and no summary', () => {
+  const p = project();
+  const part = (h) => read('claude/skills/feature/spec-template.md').split(`## ${h}\n`)[1].split('\n## ')[0];
+  p.built('search', { Undo: part('Undo'), Handover: part('Handover') }); p.pass('search', 1);
+  assert.match(p.no(['iterate', 'approve'], 'search', /how to undo/).all, /no summary/);
+});
+
+test('what the kit notes itself can\'t be noted by hand', () => {
+  const p = project();
+  p.approved('search'); p.change('search', 'extra.txt');
+  const version = p.git('rev-parse', 'feature/search');
+  for (const args of [['note', 'search', 'combined', version], ['note', 'search', 'attempt', '4'], ['started', 'search'], ['gate', 'search'], ['feedback', 'search']]) p.no(['iterate', ...args], 'search', /for kit itself/);
+  assert.equal(p.no(['merge', 'search'], undefined, /has changed since/).status, 14);
 });
 
 test('no approval, no merge: exit 14, and the project is untouched', () => {
@@ -196,6 +227,13 @@ test('an approval counts for one version only', () => {
 
 test('what is saved in the work copy while the merge runs its tests is not merged', () => {
   const p = project({ testSh: 'echo run >> "$RUNS"; if [ "$(wc -l < "$RUNS")" = 2 ]; then echo sneaked > late.txt; git add late.txt; git commit -q -m late; fi' });
+  p.approved('search');
+  assert.equal(p.no(['merge', 'search'], undefined, /has changed since/).status, 14);
+  assert.deepEqual(p.merges(), []);
+});
+
+test('nor when the project got a new version in the same moment', () => {
+  const p = project({ testSh: 'echo run >> "$RUNS"; if [ "$(wc -l < "$RUNS")" = 2 ]; then echo sneaked > late.txt; git add late.txt; git commit -q -m late; echo x > "$REAL/other.txt"; git -C "$REAL" add other.txt; git -C "$REAL" commit -q -m other; fi' });
   p.approved('search');
   assert.equal(p.no(['merge', 'search'], undefined, /has changed since/).status, 14);
   assert.deepEqual(p.merges(), []);
