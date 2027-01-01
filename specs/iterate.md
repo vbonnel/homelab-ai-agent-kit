@@ -1,6 +1,6 @@
 # The agent approves, reviews in passes, merges; the owner only tries the result
 
-Status: building
+Status: merging
 Plan approved: by the agent, 2027-01-01 (as the brief asks)
 Size: normal
 Database change: no
@@ -71,7 +71,7 @@ passes, merges when the checks pass, and hands over something to try. What was t
 
 ## Changes
 - `lib/iterate.mjs` (new), run by `kit iterate`: `status`, `begin <1|2>`, `end`, `undo`, `recheck`, `approve`, `block`,
-  `answered`, `handover`, `stats`; `gate`, `started`, `note`, `merged`, `feedback` for the other kit commands. The record, its limits, and what an
+  `answered`, `handover`, `stats`; `gate`, `started`, `note`, `merged`, `feedback`, `pending` for the other kit commands only (`kit iterate` refuses them). The record, its limits, and what an
   approval needs (see Rules).
 - `bin/kit`:
   - `cmd_test` notes which version was tested (`.kit/test-result`: the tree of the files, so a save after it changes nothing).
@@ -92,7 +92,7 @@ passes, merges when the checks pass, and hands over something to try. What was t
   `codex/agent-kit.rules` (new): the same for `kit merge` in Codex, copied (Codex does not follow links there). `lib/merge-settings.mjs --conflicts`, `install.sh`: link the skill and the rules; say when a local rule still asks.
 - `README.md`, `kit help`, tests. `tests/test-merge.mjs`, `test-features.mjs`, `test-workflow.mjs`: what they say about the lock,
   the lists and the page is unchanged; they merge with `merge-anyway`, and the same cases with an approval are in
-  `tests/test-iterate.mjs`. Three tests of the old contract (the plan question, the two "waiting" statuses, the
+  `tests/test-iterate-merge.mjs`. Three tests of the old contract (the plan question, the two "waiting" statuses, the
   reviewers' question to the owner) now describe the new one, as the request asks.
 
 ## Rules
@@ -108,7 +108,11 @@ every acceptance check is ticked with its `proof:`; `## Undo` and `## Handover` 
 | `begin 2` with nothing significant left, `begin 3`, `begin 2` in a feedback round | refused |
 | Conflict or failing tests at the merge (exit 3, 4, 6) | fix, test, `kit iterate recheck "..."`, approve again; 3 times at most. No other change after the last pass |
 | A pass breaks the tests and can't be repaired | `undo`: back to the checkpoint, the lost work keeps a name in git, the plan's notes stay |
-| The owner answers a blocker and no pass is left | `answered`: one focused pass, not a revision round |
+| Before the merge, the owner answers a blocker or changes the request, and the passes are over | `answered`: one focused pass, not a revision round |
+| Another session saves in the work copy during the merge | not merged (exit 14), also when the project changed in the same moment |
+| Unsaved changes in the project (exit 7) | blocked; then tests and approval again, no new review |
+| The result does not work live | "Blocked, not working live"; a repair is a feedback copy that is not counted as a round, and clears the first one |
+| The session ends between the merge and the handover | `kit status` names it, `kit features` says that the live result was not checked |
 | The project changed meanwhile (exit 11, 12) | the approval stays: merge again |
 
 ## Tasks
@@ -132,20 +136,33 @@ publication, resume without a second merge, one count per batch of feedback. No 
 3. Answer with one thing to improve: a second version comes the same way.
 
 ## Acceptance checks
-- [ ] A feature that passes is merged with no owner prompt; the same merge without an approval is refused
-- [ ] Pass 2 only with a significant issue left; never a third, also after a resume
-- [ ] A pass that breaks the tests is undone alone, and its work can be found again
-- [ ] An approval counts only for the version it was given for
-- [ ] A change of the real project is tested together with the feature before the merge
-- [ ] A failed restart and a separate publication are never called live
-- [ ] A resumed session does not merge twice
-- [ ] A batch of feedback counts once; the follow-up is linked to the original and gets one pass
-- [ ] `kit features` tells blocked work from automatic progress; older specs read as before
-- [ ] The five-part summary and the evidence can be read after the work copy is gone
-- [ ] Claude and Codex may run `kit merge` without a question, `kit merge-anyway` asks; a local rule that still asks is reported
-- [ ] `kit iterate stats` gives rounds and the share without revision; features without a record are unknown
-- [ ] Demonstration: search filter without its empty-result message, found, repaired, merged, improved, undone
-- [ ] `scripts/test.sh` passes
+- [x] A feature that passes is merged with no owner prompt; the same merge without an approval is refused.
+  proof: demonstration, no permission asked or refused in 3 merges; tests "first pass is enough", "no approval, no merge: exit 14"
+- [x] Pass 2 only with a significant issue left; never a third, also after a resume.
+  proof: test "a second pass only when something significant is left, and never a third, also in a resumed session"
+- [x] A pass that breaks the tests is undone alone, and its work can be found again.
+  proof: test "a pass that breaks the tests is undone alone"
+- [x] An approval counts only for the version it was given for.
+  proof: tests "an approval counts for one version only", "what is saved in the work copy while the merge runs its tests is not merged", "nor when the project got a new version in the same moment", "what the kit notes itself can't be noted by hand"
+- [x] A change of the real project is tested together with the feature before the merge.
+  proof: tests "the project changed since the review", "together they fail", "a conflict: exit 3", "two approved merges at the same time"
+- [x] A failed restart and a separate publication are never called live.
+  proof: tests "a failed restart is never live", "a separate publication: merged at once", "a restart that is the owner's", "a separate publication whose restart fails"
+- [x] A resumed session does not merge twice.
+  proof: tests "a session that resumes after the merge does not merge twice", "a merge cut short before its restart is finished, not repeated"
+- [x] A batch of feedback counts once; the follow-up is linked to the original and gets one pass.
+  proof: test "feedback on a finished feature: linked, one focused pass, counted once"; demonstration
+- [x] `kit features` tells blocked work from automatic progress; older specs read as before.
+  proof: tests "something significant left after pass 2: blocked", "a work copy and a plan from the older kit can go on", `tests/test-features.mjs`; demonstration
+- [x] The five-part summary and the evidence can be read after the work copy is gone.
+  proof: test "the summary and the evidence can be read after the work copy is gone, at the same address"
+- [x] Claude and Codex may run `kit merge` without a question, `kit merge-anyway` asks; a local rule that still asks is reported.
+  proof: tests "kit merge runs without a question, kit merge-anyway asks", "Codex reads the rule as meant". Codex's other kit commands still go through its own reviewer
+- [x] `kit iterate stats` gives rounds and the share without revision; features without a record are unknown.
+  proof: test "stats: rounds, share without a revision"
+- [x] Demonstration: search filter without its empty-result message, found, repaired, merged, improved, undone.
+  proof: 2027-01-01, real Claude sessions on a disposable project, see Review
+- [x] `scripts/test.sh` passes. proof: `kit test`, 221 of 221
 
 ## Team check
 One fresh reviewer with the three views (21 points). Taken: the approval is checked again on the tested version; a recheck
@@ -155,6 +172,28 @@ past a permission rule); an answered blocker gets a focused pass; short names le
 keep the work copy when its run files can't be copied (it would show as still in progress): the merge warns instead.
 
 ## Review
+Pass 1 (2027-01-01), two fresh reviewers: QA with the product view, against the request; code and security. 11 significant, all fixed
+with a test each; nothing significant left, so no pass 2.
+- Dead ends: no way on when the owner answers or changes the request after a clean pass; the same after exit 7 (both reviewers).
+- Approval: another session's save could be merged when the project changed in the same moment; the kit's own notes could be made by
+  hand (an approval, a third pass); a pass could be undone without any review; a database change passed with an empty `Permission:`.
+- Live: "live" for what still needs a restart, or failed to restart; a repaired feature stayed blocked; a session cut between the
+  merge and the handover left no trace.
+- Codex had no named way to do two required reviews.
+- Minor, fixed: template text taken for an Undo or a summary, half-resolved conflicts saved by `block`, proofs kept from an undone
+  pass, a merge undone and then finished again, passes before an answer missing in the handover, names with odd characters, numbers.
+- Minor, not fixed: two sessions writing the same feature's record within a few milliseconds, one note can be lost. From before this
+  change: files another session adds to a work copy while it is being merged go away with it.
+
+Demonstration (real Claude sessions without anyone to answer a prompt; the owner's messages were written for it, and the first
+session was told to leave the gap):
+- "Search box, say so when nothing matches", built without the message: three reviewers found it, each alone; test first, fixed,
+  merged, live page checked, five-part handover. 2.2 minutes, no permission asked or refused.
+- "Repeat what I typed": one focused pass, merged, live, one round counted. 1.4 minutes. Undone on request: the page is as before.
+- A request that lacks a fact (a phone number): blocked at the plan with that one question, nothing invented; answered, merged, live
+  in 1.2 minutes. This one ran on the final code.
+- Not shown by it: a second pass (none was needed), Codex. A first try at "blocked" named a package in the request, and the session
+  took that as the OK for it; stopped before anything was installed.
 
 ## Undo
 `git revert -m 1 <merge>` in the kit, push it, and let the containers update (`kit update`, or the nightly sync). The old
@@ -162,3 +201,11 @@ question at the merge comes back with the old settings. The records in `.kit/ite
 No data to recover.
 
 ## Handover
+1. **Decisions I need to make**: publish the kit (push `main`), so that the other containers get it.
+2. **How to try it**: send a small idea from the dashboard to a container that has the new kit. No question should come; the card
+   goes to review, with a five-part message in the conversation. Answer with one thing to improve.
+3. **What was built**: `/feature` approves its plan, reviews in one or two passes, merges, checks the live result and hands over.
+   `kit merge` refuses what was not reviewed and approved. Undo: see above.
+4. **What each pass improved**: see Review. Pass 2 was not needed.
+5. **Open issues and suggestions**: a work copy made with the older kit needs one pass before it can be merged. Codex: the rules are
+   written and its merge rule is checked, a whole feature was not run with it. To see after ten features: `kit iterate stats`.
