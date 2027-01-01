@@ -470,9 +470,9 @@ test('the passes: one line per finding, who ran and why, and the owner always ge
   const example = iterate.match(/`(- P1 \|[^`]+)`/)[1];
   assert.deepEqual(readFindings(example, 1).problems, [], 'the example in the skill is readable');
   assert.ok(read('claude/skills/feature/spec-template.md').includes(form(1).split(' (code')[0]), 'the plan\'s template says the same form');
-  for (const word of ['one line per finding', 'none "to be sure"', 'kit iterate stats', 'kit-security-reviewer', 'look at those only', 'not a fresh look']) assert.ok(iterate.includes(word), word);
+  for (const word of ['one line per finding', 'none "to be sure"', 'kit iterate stats', 'kit-security-reviewer', 'look at those only', 'not a fresh look', 'did\n     not review']) assert.ok(iterate.includes(word), word);
   const part4 = read('claude/skills/feature/SKILL.md').split('**What each pass improved**')[1].split('5. **Open issues')[0];
-  for (const word of ['always', 'check of the plan', 'By reviewer', 'Tokens of this pass', 'why pass 2 ran or was skipped', 'tokens of the whole feature', 'Never leave out a pass']) assert.ok(part4.includes(word), word);
+  for (const word of ['always', 'check of the plan', 'what each reviewer brought', 'the tokens of this pass', 'kit iterate status', 'why pass 2 ran or was skipped', 'tokens of the whole feature', 'Never leave out a pass']) assert.ok(part4.includes(word), word);
 });
 
 test('reviewer agents: read-only, Sonnet, short answers in the agreed format', () => {
@@ -494,7 +494,8 @@ test('install.sh links the reviewer agents, uninstall removes them, kit doctor c
   assert.match(sh, /"\$KIT_DIR"\/claude\/agents\/\*\.md/);
   assert.match(sh, /ln -sfn "\$a" "\$target"/);
   assert.match(sh, /removed agent/);
-  assert.match(read('bin/kit'), /reviewer agents linked/);
+  const doctor = read('bin/kit').split('\n').find((l) => l.includes('reviewer agents linked'));
+  for (const name of [...AGENTS, 'kit-security-reviewer']) assert.ok(doctor.includes(`${name}.md`), name);
 });
 
 // ------------------------------------------------------------------- /feature contract ---

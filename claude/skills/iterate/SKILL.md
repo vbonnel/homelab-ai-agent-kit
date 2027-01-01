@@ -36,6 +36,8 @@ Before pass 1: the feature is complete, docs included, all is saved, `kit test` 
    - Prompt each with: "Review the result, not the plan", the paths of BRIEF and CHANGES, TESTS for `qa`,
      DOCS for `product`, the screenshots' paths for `product` (for `qa` only when a check is about the look),
      and "AGENTS.md is in the project folder".
+   - One that stopped at its limit of steps without an answer: ask it once more for what it has. Still none: it did
+     not review, and is not named in point 5.
 3. **You verify.** A finding is a claim: check it in the code or by running it. Confirmed ones are
    - **significant**: a part of the request or an acceptance check not met, a bug, a risk for data or
      security, a flow that would confuse the owner. Fix them: a test that fails first when it is a bug.
@@ -69,7 +71,7 @@ Only for what you can't settle yourself: a permission that AGENTS.md or the kit'
 a fact nobody wrote down and no default fits, a significant issue left after the last pass.
 1. `kit iterate block "<the one thing that is missing>"`: nothing is merged, the work copy stays.
 2. Alert the phone, then the five parts of the handover (/feature Step 6); the first part says exactly
-   what you need and why.
+   what you need and why, part 4 comes from `kit iterate status`.
 3. The owner answers: set `Status:` back to the step you are at and go on. Their answer changes the
    feature and the passes are over: `kit iterate answered "<what they said>"` gives one focused pass for it.
 

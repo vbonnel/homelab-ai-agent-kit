@@ -290,10 +290,11 @@ check below runs, what to do with the findings, and when to stop. Each review ru
       is a preview and not the live app.
    3. **What was built**: what they will notice; merged and live, or "Merged, to publish"; how to undo it
       ("say: undo the last feature", and the data to recover, if any).
-   4. **What each pass improved**: always, from what `kit iterate handover` printed, in the owner's language:
+   4. **What each pass improved**: always, from what `kit iterate handover` printed (blocked:
+      `kit iterate status`), in the owner's language, first in one plain sentence: was the checking worth its tokens?
       - the check of the plan: what it changed;
       - each pass: its verdict ("Worth it: ..."), then each problem: what it was, who found it, fixed or
-        not, the proof; the `By reviewer` and `Tokens of this pass` lines;
+        not, the proof; then what each reviewer brought, and the tokens of this pass;
       - why pass 2 ran or was skipped; the tokens of the whole feature, in one line; the evidence page.
       Never leave out a pass that found nothing, nor one that was not worth it: say so.
    5. **Open issues and suggestions**: what is wrong and stays so, apart from ideas.

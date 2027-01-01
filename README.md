@@ -378,7 +378,7 @@ big reading jobs to a subagent; one task per session), and `/feature` ends by sa
 is cheaper in a fresh session (`/clear`).
 
 The review passes are kept cheap too:
-- Reviewers run on Sonnet with three read-only tools: such a helper starts at about 11,000 tokens, one with every tool
+- The kit's reviewers run on Sonnet (security on Opus when the project is internet-facing) with three read-only tools: such a helper starts at about 11,000 tokens, one with every tool
   at 45,000, and both are read again at each of its steps. Each stops after 30 steps.
 - A reviewer starts only when its subject changed, and a long change is split into code, tests and docs, so that
   each one reads what it needs. Pictures are looked at once.
@@ -386,8 +386,9 @@ The review passes are kept cheap too:
 
 **How tokens are counted.** Claude Code and Codex note the tokens of each call in their session files on the machine;
 `kit iterate` adds them up between the steps of a feature (`lib/tokens.mjs`). No model is asked and nothing is sent.
-Amounts are at list prices, to compare one step with another: a subscription is not billed this way. For Codex
-only the shares are given. Those files are internal to both tools: when they can't be read, the kit says "not
+When a session works on several features, each gets its own part. Amounts are at list prices, to compare one step
+with another: a subscription is not billed this way. For Codex only the shares are given, its helpers together, and
+a reviewer started with `codex exec` is not counted. Those files are internal to both tools: when they can't be read, the kit says "not
 measured" and goes on.
 
 To keep a skill, set it to `"on"` in your own

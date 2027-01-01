@@ -1,6 +1,6 @@
 # What each review pass achieved, and what it used
 
-Status: building
+Status: review pass 1
 Improves: iterate
 Plan approved: by the agent, 2027-01-01
 Size: normal
@@ -64,15 +64,33 @@ the texts. Session files are made up in a temp folder: the real ones are never r
 2. Run `kit iterate stats` in a project: it has a line for the tokens and one for each reviewer.
 
 ## Acceptance checks
-- [ ] Every pass shows what it achieved.
-- [ ] The passes read less without checking less.
-- [ ] Nothing breaks when tokens can't be counted.
-- [ ] `scripts/test.sh` passes
+- [x] Every pass shows what it achieved: what was wrong, who found it, fixed or not, worth it or not, its share of the
+  tokens; in the handover, on the evidence page, in `kit iterate status`. proof: tests "each pass says what was wrong...", "a
+  second pass says what became of the problem it ran for", "tokens: counted from the session files..."; tried on a real session
+  with three features, whose total was the same as counted by hand
+- [x] The passes read less without checking less. proof: tests "a long change is split..." (what runs or instructs stays in the part
+  every reviewer reads), "every reviewer agent can only read, and has a limit"; the security review is kept, with an agent that
+  starts at a quarter of the size
+- [x] Nothing breaks when tokens can't be counted. proof: test "session files that are missing or unreadable never stop anything"
+- [x] `scripts/test.sh` passes. proof: `kit test`, all files
 
 ## Team check
 None: see Assumptions.
 
 ## Review
+- P1 | significant | fixed | qa | A problem repaired in pass 2 was still told as broken under pass 1 | test "a second pass says what became of the problem it ran for"
+- P1 | significant | fixed | code, qa | A problem written slightly out of form was dropped without a word, and the feature could be merged with it | test "the words of a verdict, and how a line is read"
+- P1 | significant | fixed | code | When one session worked on two features, one got the tokens of the other | test "tokens: two features in one session..."
+- P1 | significant | fixed | qa, code | Instructions for agents and code in the docs folder went in the part that most reviewers don't read | test "a long change is split..."
+- P1 | significant | fixed | code | The cost of the check of the plan included other helpers | test "tokens: counted from the session files..."
+- P1 | minor | fixed | qa | Blocked work did not say where the passes' results come from | `kit iterate status` has the same lines; test "tokens: two features in one session..."
+- P1 | minor | fixed | qa | The words were short names that only an agent knows ("qa", "alone") | test "each pass says what was wrong..."
+- P1 | minor | fixed | qa | A reviewer stopped by its limit could be told as "found nothing" | the iterate skill says what to do; test "the passes: one line per finding..."
+- P1 | minor | fixed | code | For Codex the work before the first command was not counted | test "tokens of a Codex session..."
+- P1 | minor | fixed | code | Automatic notices counted as a message of the owner | test "tokens: a notice of a background task..."
+- P1 | minor | fixed | code | A copied session counted twice, and older models had the price of the newest | test "tokens: each kind has its own weight..."
+- P1 | minor | fixed | code | A finding on two lines, or with "||" in its proof, was cut | test "the words of a verdict, and how a line is read"
+- P1 | minor | left | qa | For Codex there is no share for each reviewer, and one started with `codex exec` is not counted | its files don't say who a helper is; the README says so
 
 ## Undo
 `git revert -m 1 <merge of "Feature: iterate-tokens">`, then `kit update` in each container. Records written meanwhile keep
@@ -80,3 +98,7 @@ fields that the older version ignores. No data to recover.
 
 ## Handover
 **Decisions I need to make**: none, except pushing the kit to GitHub.
+**How to try it**: finish any small feature; part 4 of the answer names each pass, each problem and its share of the tokens.
+**What was built**: each pass says what it found, who found it, whether it was worth it, and what it used. Reviewers read less.
+**What each pass improved**: one pass, see Review.
+**Open issues and suggestions**: for Codex, shares only, its helpers together.
