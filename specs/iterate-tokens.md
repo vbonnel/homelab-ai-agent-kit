@@ -1,6 +1,6 @@
 # What each review pass achieved, and what it used
 
-Status: review pass 1
+Status: merging
 Improves: iterate
 Plan approved: by the agent, 2027-01-01
 Size: normal
