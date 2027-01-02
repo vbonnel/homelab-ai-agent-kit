@@ -7,7 +7,7 @@ Plan approved: <by the agent, date>
 Size: small | normal
 Database change: no | yes - <what changes, and how it is applied>
 New settings (.env keys): none | KEY_NAME - <what it is for>
-Permission: none needed | <what the owner allowed, in their words, and when: only for what AGENTS.md keeps for them>
+Permission: none needed | <what the owner allowed, in their words, and the date, e.g. 2027-01-31; or "AGENTS.md: <the rule that allows it, word for word>">
 Restart needed after merge: no | yes - <which service>
 
 ## Request

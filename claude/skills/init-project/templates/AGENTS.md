@@ -6,6 +6,7 @@ Read by AI agents working on this project. Keep it short and true.
 <1-3 plain sentences.>
 More background: <links to the owner's notes, e.g. 1_PROJECT_BRIEF.md, 2_MAINTENANCE.md>
 Internet-facing: no | yes - <what the internet can reach, e.g. "the public website, through the reverse proxy">
+Data files: <files that decide how this project stores its data, e.g. `server/store.ts, importers/`, or "none": the kit asks for the owner's OK when one changes. It sees database migrations and SQL without this line>
 
 ## Where things are
 - `<folder or file>` - <what it is>

@@ -72,7 +72,8 @@ with real, verified facts from Step 1. Keep it short (under ~80 lines). If an
 AGENTS.md already exists, keep its content and add the missing sections.
 
 Fill `Internet-facing:` and `## How to preview a work copy` from Step 1 (items 8
-and 9). The preview command must use throwaway data and a port given by
+and 9), and `Data files:` from item 5: only what decides how data is stored (a file store, an
+importer, a script that converts it), not every file that uses it: each change to one of them asks the owner. The preview command must use throwaway data and a port given by
 `kit ports` (preview range), never the real data or the live port.
 
 Then `CLAUDE.md`: if missing, copy `${CLAUDE_SKILL_DIR}/templates/CLAUDE.md`. If it exists,
