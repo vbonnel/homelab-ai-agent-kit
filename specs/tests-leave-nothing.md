@@ -1,6 +1,6 @@
 # The kit's tests clean up after themselves
 
-Status: building
+Status: review pass 1
 Plan approved: by the agent, 2027-01-02
 Size: small
 Database change: no
@@ -17,16 +17,21 @@ A test run of the kit leaves nothing behind.
 
 ## Changes
 - `scripts/test.sh`: the throwaway projects go into one folder (`TMPDIR`) that is removed at the end, also when a test fails.
-- `tests/test-own-tests.mjs` (new, seen to fail first).
+  To look at the folder of a failing test: `node --test tests/<file>`, which removes nothing.
+- `tests/test-own-tests.mjs` (new, 2 tests, each seen to fail first).
 
 ## Try it
 Nothing to open.
 
 ## Acceptance checks
-- [ ] A run leaves nothing behind, also when a test fails; a failing test still fails the run.
-- [ ] `scripts/test.sh` passes
+- [x] A run leaves nothing behind, also when a test fails; a failing test still fails the run, and a good one stays good.
+  proof: tests "the throwaway projects of the tests are gone after the run…" and "a good run stays good…"; one whole run left 174 folders
+  with the earlier script, 0 with this one
+- [x] `scripts/test.sh` passes. proof: `kit test`, and `kit test --before` with the earlier script
 
 ## Review
+- P1 | minor | fixed | qa | When the clean-up itself failed, a good test run counted as failed: a merge could be refused for no reason | test "a good run stays good when its folder can't be removed"
+- P1 | minor | fixed | qa | On a Mac, the new test did not notice a missing clean-up | the clean-up taken out on purpose: the test fails, there too
 
 ## Undo
 `kit undo tests-leave-nothing`. No data to recover.
