@@ -48,19 +48,34 @@ Nothing to open here. In a project, after the kit is published: the next feature
 merge: steps 1 and 2, on a computer and a phone", and its evidence page has a picture after each step.
 
 ## Acceptance checks
-- [ ] No review and no merge before the app was used, in the version that is merged.
-- [ ] A step that does not work, a page that breaks (also in a new tab), a server error, or a step that looks at nothing fails, with the
+- [x] No review and no merge before the app was used, in the version that is merged.
+  proof: test "nothing is reviewed or merged before the app was used, in the version that is merged"
+- [x] A step that does not work, a page that breaks (also in a new tab), a server error, or a step that looks at nothing fails, with the
   reason.
-- [ ] A live app can't be touched: other addresses are refused, and what the page, the app or a step asks there is cut off.
-- [ ] A step that a test does, or that can't be tried, says so in the plan, and the owner reads it in the result.
-- [ ] A change without a screen and without steps is asked for nothing.
-- [ ] It works with the real browser in real projects.
-- [ ] `scripts/test.sh` passes
+  proof: test "a step that does not work, a broken page, a server error or a step that looks at nothing: failed, with the reason"
+- [x] A live app can't be touched: other addresses are refused, and what the page, the app or a step asks there is cut off.
+  proof: test "only the app of this work copy: a live one is never touched"; and with the real Chromium (two versions) against a small
+  server that stood for the live app: redirects, live connections, direct requests and new pages all tried, nothing arrived there
+- [x] A step that a test does, or that can't be tried, says so in the plan, and the owner reads it in the result.
+  proof: test "a step that a test does, or that nobody can try here, says so, and the owner reads it"
+- [x] A change without a screen and without steps is asked for nothing.
+  proof: test "a change on a screen needs steps to try; one without a screen or steps is asked for nothing"
+- [x] It works with the real browser in real projects.
+  proof: kit try on a past feature of four projects, in throwaway copies: 14 steps, on a computer and a phone, 3 to 6 seconds each time
+- [x] `scripts/test.sh` passes
+  proof: kit test, 303 of 303
 
 ## Team check
 None: the plan was agreed with the owner in a conversation.
 
 ## Review
+- P1 | significant | fixed | code, qa | Words like "(auto-save)" in a step were read as "a test does this step": nobody would have tried it, and the result would have said a test did | test "the steps of the plan: a list, each with the test that does it or why nobody can"
+- P1 | significant | fixed | code, qa | A try could still reach a live app: when the app itself sends the browser there, by a live connection, or when a step asks it directly | test "only the app of this work copy: a live one is never touched", and the same with the real browser
+- P1 | significant | fixed | code | In a work copy made by an old kit, without its own ports, any app on the same machine could be used, also the live one | the same test
+- P1 | significant | fixed | code, qa | A step that was changed in the plan after the try still counted as tried | test "nothing is reviewed or merged before the app was used, in the version that is merged"
+- P1 | significant | fixed | code, qa | A list inside a step was read as more steps, so the numbers in the result were not those you see in the plan | the first test again
+- P1 | minor | fixed | qa | Settings of a web server or of the build were seen as a change on a screen, and asked for steps to try | test "what shows on a screen: pages and styles, not tests, servers or documents"
+- P1 | minor | fixed | qa | A page that breaks in a new tab went unnoticed | test "a step that does not work, a broken page, ..."
 
 ## Undo
 `kit undo use-the-app-before-merge`. No data to recover.
