@@ -145,7 +145,15 @@ first. When the project changes while the tests run, they run again. If the rest
 (`scripts/after-merge.sh`) fails, the merge says **MERGED, BUT NOT LIVE**, and `kit features` shows the
 feature as blocked until a check says that it works.
 
-To undo a merged feature, just say: **"undo the last feature"**.
+To undo a merged feature, just say: **"undo the last feature"**. To have it back: **"put it back"**.
+
+- The code goes back (`git revert`: the history keeps both versions) and so does the live app: `kit undo` runs
+  `scripts/after-merge.sh` again. The agent then looks at the live app, and only after that it is called undone.
+- When the live app could not be put back, or waits for your own push, deployment or restart, you are told so, and `kit features`
+  lists it under "Blocked" or "Undo to finish", not under "Undone".
+- Your data is never touched. When the feature changed data, you are told what stays changed. Unless its
+  plan clearly says no, the agent has to read `scripts/after-merge.sh` before it may run again (`--script-safe`, or `--code-only` to leave it out).
+- A feature you had improved goes out round by round, newest first. An undo that overlaps with later work changes nothing and says so.
 
 ### Passes, approval, feedback
 
@@ -304,7 +312,7 @@ or maths in labels show as plain text.
 | `kit doctor` | checks that everything is installed and configured |
 | `kit version` | shows installed kit version |
 | `kit status` | lists work copies in progress (with their ports) |
-| `kit features [--all] [--json]` | where every feature stands: in progress, blocked (needs you), merged but to publish, live, undone. Read from git, not from the specs' `Status:` line. With the number of the idea it came from, when the request started with one (`/feature [W-17] ...`) |
+| `kit features [--all] [--json]` | where every feature stands: in progress, blocked (needs you), merged but to publish, live, undo to finish, undone. Read from git, not from the specs' `Status:` line. With the number of the idea it came from, when the request started with one (`/feature [W-17] ...`) |
 | `kit homelab-docs` | the session `/feature` tells when a change alters the homelab, or `none` (see `HOMELAB_DOCS_SESSION`) |
 | `kit published` | notes the current version as live: last line of your own deploy script, with `PUBLISH=manual` |
 | `kit ports` | the work copy's own ports (`KIT_PORT_BASE`) |
@@ -314,6 +322,8 @@ or maths in labels show as plain text.
 | `kit review [<name>]` | writes the review page (served by the docs website at `/_kit/review/`) |
 | `kit iterate [status]` | the review passes of a feature, the agent's approval, the handover; `stats` for the numbers |
 | `kit start --feedback <name>` | a work copy for what you want improved in a merged feature |
+| `kit undo <name>` | takes a merged feature out again, in the code and live (used when you say "undo"); without a name it only says which one is the last |
+| `kit redo <name>` | puts it back, the same way |
 | `kit merge-anyway <name>` | merges what `kit merge` refuses, when you say so |
 | `consult models` | shows configured delegation providers, approved models, and key status |
 | `consult scope status` | shows whether session delegation is active or off |
@@ -343,7 +353,7 @@ claude/skills/init-project/ the /init-project command + project templates (AGENT
 claude/skills/illustration/ how to build an interactive illustration (loaded only when a task needs one)
 claude/agents/              read-only reviewer agents for the plan and for the result (product, architect, QA, security)
 codex/AGENTS.md             global rules for Codex (linked into ~/.codex/AGENTS.md)
-codex/agent-kit.rules       lets Codex run `kit merge` without a question (copied to ~/.codex/rules/)
+codex/agent-kit.rules       lets Codex run `kit merge`, `kit undo` and `kit redo` without a question (copied to ~/.codex/rules/)
 templates/docs/             the standard docs website (Starlight, diagrams drawn by pele, diagram and picture zoom, SVG and code copy, version pill, page actions, Export button, Edit button, picture checks)
 lib/                        helpers (consult.mjs, docs web server and its page saving, docs upgrade, settings merge,
                             review-page.mjs for kit review, iterate.mjs, pass-report.mjs and tokens.mjs for kit iterate, features.mjs for kit features, shots.mjs for kit shots,
