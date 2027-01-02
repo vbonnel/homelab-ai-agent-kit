@@ -402,7 +402,7 @@ To keep a skill, set it to `"on"` in your own
 DOCS_DIR=docs                # where the docs website is (default: docs)
 DOCS_PORT=4321               # written by `kit docs service`
 PUBLISH=manual               # when a merge is not live at once: `manual` = after your deploy script,
-                             # which ends with `kit published`; `push` = once pushed to GitHub;
+                             # which ends with `kit published`; `push` = once pushed to GitHub (the label clears by itself);
                              # missing = live as soon as it is merged
 DOCS_EDIT=on                 # Edit button on (kit docs edit on / off); missing = off
 DOCS_EDIT_HOSTS=docs.lan     # optional: names (not IP addresses) the website is opened with,

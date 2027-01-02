@@ -200,6 +200,15 @@ test('a restart that is the owner\'s: "to publish" until it is checked', () => {
   assert.equal(p.feature('search').state, 'live');
 });
 
+test('published by a push: "to publish" until GitHub has it, then live by itself', () => {
+  const p = project({ agentkit: 'PUBLISH=push\n' });
+  p.merged('search');
+  p.must(['iterate', 'handover', 'search', '--live', 'to-publish', 'once it is pushed']);
+  assert.equal(p.feature('search').state, 'to-publish');
+  p.git('update-ref', 'refs/remotes/origin/main', 'main'); // what a push does here
+  assert.deepEqual([p.feature('search').state, p.feature('search').byOwner], ['live', undefined]);
+});
+
 test('a separate publication: merged at once, "to publish" until it is published', () => {
   const p = project({ agentkit: 'PUBLISH=manual\n' });
   p.merged('search');
@@ -207,7 +216,9 @@ test('a separate publication: merged at once, "to publish" until it is published
   assert.match(p.must(['iterate', 'handover', 'search', '--live', 'to-publish']), /Live: Merged, to publish/);
   assert.equal(p.feature('search').state, 'to-publish');
   p.must(['published']);
+  assert.deepEqual([p.feature('search').state, p.feature('search').unchecked], ['live', true], 'published: the older note no longer counts');
   p.must(['iterate', 'handover', 'search', '--live', 'ok', 'the site shows it']);
+  assert.equal(p.feature('search').unchecked, undefined);
   assert.equal(p.feature('search').state, 'live');
 });
 
