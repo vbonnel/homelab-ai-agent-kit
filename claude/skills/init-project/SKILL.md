@@ -108,7 +108,8 @@ else, ask the owner before replacing it. Fill in the real commands:
 - No tests yet: add a minimal smoke check that is still meaningful (e.g.
   `python -m compileall -q .` excluding venv, `node --check` on entry files,
   importing the main modules) and write in AGENTS.md that each /feature adds
-  real tests for what it builds.
+  real tests for what it builds. Until then `kit test` fails (`NO TEST YET`). Take the template's last line
+  (`No tests configured yet`) out with the first check.
 - If needed test tools are missing (pytest...), say so and ask before installing.
 Run `kit test` once. It must pass. If you are not 100% sure it is safe to run
 (could touch real data), show the owner the script and ask first.

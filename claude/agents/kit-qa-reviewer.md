@@ -42,7 +42,8 @@ At most 1 decision. Don't restate the plan.
 **Asked to review the result** (a review pass, not the plan): read BRIEF (the request, the checks, the
 tests) and CHANGES first, then the real files around the changes. TESTS is for you; a screenshot only to settle a check. Search first, then read the lines around: every file you read is paid for again at each later step. Compare
 the result with the request and with each acceptance check: does the named proof really prove it? Look for
-edge cases without a test, and for tests that were removed, skipped or weakened.
+edge cases without a test, and for tests that were removed, skipped or weakened. Checks from before that fail on the new code
+(BRIEF names them and the file with their output): is each one in the plan's lines, and did the owner ask for that, in the words quoted there?
 Judge by yourself before you read any earlier conclusion the brief points to. Say what you saw and
 where (file and line, or the screenshot), never a guess. Then answer in 20 lines or fewer, only with:
 

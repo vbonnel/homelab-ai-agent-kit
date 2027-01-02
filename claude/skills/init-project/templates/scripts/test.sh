@@ -48,4 +48,5 @@ BASE="${KIT_PORT_BASE:-18000}"
 #   || { tail -40 "$ROOT/.kit/test-build.log"; echo "Build FAILED (full log: .kit/test-build.log)"; exit 1; }
 # rm -rf "$ROOT/.kit/test-build"
 
+# `kit test` fails until there is a real check above. Then take this line out.
 echo "No tests configured yet - edit scripts/test.sh"
