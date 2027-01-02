@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -191,6 +191,26 @@ test('PUBLISH=push: to publish until the merge is pushed', () => {
   p.merge('big-buttons');
   assert.equal(p.state('big-buttons'), 'to-publish');
   assert.equal(p.state('dark-mode'), 'live');
+});
+
+test('PUBLISH=push: a push to an address typed by hand is seen too, without asking GitHub all the time', () => {
+  const p = project({ agentkit: 'PUBLISH=push\n' });
+  const remote = join(p.root, 'github.git');
+  const asked = join(p.P, '.kit/asked-github');
+  execFileSync('git', ['init', '-q', '--bare', remote]);
+  p.git('remote', 'add', 'origin', remote);
+  p.git('push', '-q', 'origin', 'main');
+  assert.ok(!existsSync(asked), 'nothing waits for a push: not asked');
+  p.merge('dark-mode');
+  assert.equal(p.state('dark-mode'), 'to-publish');
+  p.git('push', '-q', `file://${remote}`, 'main');
+  assert.equal(p.state('dark-mode'), 'to-publish', 'asked a moment ago');
+  utimesSync(asked, new Date(0), new Date(0));
+  assert.equal(p.state('dark-mode'), 'live');
+  p.merge('big-buttons');
+  p.git('remote', 'set-url', 'origin', join(p.root, 'nowhere.git'));
+  utimesSync(asked, new Date(0), new Date(0));
+  assert.equal(p.state('big-buttons'), 'to-publish', 'no answer: what git knew stays');
 });
 
 test('PUBLISH=manual: to publish until kit published, and an undo has to be published too', () => {
