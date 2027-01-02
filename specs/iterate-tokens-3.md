@@ -23,6 +23,8 @@ projects take every folder with an `.agentkit`.
 - `.agentkit` leaves the repository and is in `.gitignore`: the machine where the kit is developed keeps its own, with
   `PUBLISH=push`.
 - A test refuses an `.agentkit` in the repository.
+- Right after the merge, before the handover: the merge deletes the file on the machine where the kit is developed, so it is
+  written there again (`PUBLISH=push`), now as a local one.
 
 ## Try it
 1. After the update of the machines, the kit is listed once.
@@ -33,6 +35,9 @@ projects take every folder with an `.agentkit`.
 - [x] The "to publish" label still clears by itself. proof: tests "PUBLISH=push..." and "published by a push..."
 
 ## Review
+- P1 | significant | fixed | qa | The merge deletes the settings file where the kit is developed, and writing it again was in no plan: this fix would be called live before its push | a step in "Changes", done right after the merge
+- P1 | minor | wrong | qa | A project first seen while the kit was listed next to it could keep another name | no project was new in that time, every one has its name from before
+- P1 | minor | wrong | qa | A machine that is off could keep the kit listed until it is read again | the only one that is off was never listed with the kit
 
 ## Undo
 `git revert -m 1 <merge>`. No data to recover.
