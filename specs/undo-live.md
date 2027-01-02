@@ -1,0 +1,131 @@
+# Undo puts the live app back too, not only the code
+
+Status: planning
+Idea: H-8
+Plan approved:
+Size: normal
+Database change: no
+New settings (.env keys): none
+Permission: none needed
+Restart needed after merge: no
+
+## Request
+"[H-8] Undo puts the live app back too, not only the code
+
+As a homelab owner I want "undo the last feature" to bring back the app I had before, live, so that I can let
+features merge by themselves and still go back with one sentence.
+
+Today, on version 230d8a5: only `kit merge` runs scripts/after-merge.sh. The undo in the /feature skill runs `git revert`
+and rebuilds the docs, nothing else. Tried in a throwaway project whose after-merge.sh copies the app to a live folder: the
+code went back, the live folder kept the new version, and `kit features` said "undone".
+
+What I want
+- After an undo, the live app is the earlier version again, and you looked at it before you say so.
+- When that fails, or when the project is published by a separate step, say it plainly. "Undone" is never shown while the
+  live app still has the feature, neither in your message nor in `kit features`.
+- Putting an undone feature back works the same way.
+- It works the same with Claude and with Codex.
+
+What must not change
+- The undo of the code: `git revert`, nothing removed from the history.
+- My real data: an undo never touches it. When the feature changed data, tell me what stays changed.
+- Pushes and deployments stay mine.
+
+Proof: a test with that throwaway project: after the undo, the live folder has the old version. A second test where
+after-merge.sh fails during the undo.
+
+This repository is public: no private name or address in it."
+
+## Goal
+One sentence of the owner takes a feature out of the code and out of the live app. The kit says "undone" only after
+somebody looked at the live app.
+
+## Not doing
+- Recovering data that a feature changed: said to the owner, never done by the undo.
+- Pushing, deploying, or restarting what AGENTS.md leaves to the owner.
+- Running the project's tests in the real project at an undo (they belong to work copies, with safe settings).
+- Solving an overlap with later work by itself: the undo stops, nothing is changed, and says so.
+
+## Assumptions
+- Two commands, used by Claude and by Codex: `kit undo <name>` and `kit redo <name>`. The same `git revert` as today.
+- The name is needed. Without one the command only says which feature is the last one: an undo that was cut short and
+  asked again must not take a second feature out.
+- They run without a permission question, like `kit merge`: the owner's sentence is the go-ahead ("with one sentence"), and
+  each one can be turned around by the other. The skill allows them only on the owner's word.
+- scripts/after-merge.sh is the project's own way to go live, so the undo runs it too, the version that is in the code after the undo.
+- A feature whose plan says `Database change: yes`: that script might change data again. The command stops before it changes
+  anything, until the agent has read the script: `--script-safe` (it changes no data) or `--code-only` (it does: not run).
+- Until somebody has looked, an undo is listed as "to finish", not as undone.
+- An undo made by hand (`git revert` without the kit) in a project with a live step is "to finish" too. Features merged before
+  the kit kept records stay as they are shown today: nobody knows more about them.
+
+## Current situation
+- `bin/kit` `cmd_merge`: revert is not there; docs build and after-merge.sh are its step 6.
+- `lib/features.mjs` `readMerges`: knows undo and redo from "This reverts commit <hash>"; `finished`: `undone`, or `to-publish` with
+  `undone: true`; `checkedLive` is skipped for an undone merge.
+- `lib/iterate.mjs`: record `.kit/iterate/<name>.json`, `handover --live ...` for a merge only.
+- `claude/skills/feature/SKILL.md` "Undo"; `codex/AGENTS.md` does not mention the undo.
+
+## Changes
+- `bin/kit`
+  - `go_live <main>`: docs build and scripts/after-merge.sh, taken out of `cmd_merge`, which uses it. Same behaviour.
+  - `cmd_undo`, `cmd_redo` -> `cmd_turn undo|redo <name> [--script-safe|--code-only]`: from the real project only; the merge's lock (exit
+    11), no unsaved changes (7); then
+    - to do: `git revert` (`-m 1` for a merge, the undo's version for a redo). Overlap: taken back, files named, exit 3.
+    - done in the code already, live not confirmed: only the live step runs again, no second revert.
+    - done and confirmed: says so, changes nothing.
+    - live step: `go_live`; script fails: exit 13 and "NOT LIVE". No script: says that nothing put the app live.
+    - prints what stays changed in the data, from the plan that was merged, and the next step (look, then handover).
+  - `UNDO:` lines name `kit undo`; "merged, then undone" names `kit redo`; help; `turning` is internal.
+- `lib/features.mjs`: `readMerged(main)` exported (finished features, without open work copies over them). Undone or put back: the record's
+  entry for exactly that version decides:
+  - script failed, or looked at and not good: `waiting`/`blocked`, with `undone: true` for an undo;
+  - not looked at: `to-publish`, `undone: true`, `unchecked: true`; separate publishing step done since: `undone`, `unchecked`;
+  - looked at: `undone`. Put back: as a merge (`live`, `unchecked` until looked at, blocked when it failed).
+  - Text: a group of its own, "Undo to finish"; the word undone only for the finished ones.
+- `lib/iterate.mjs`: `turns` in the record (version, undone, when, script's exit code, check). `turning` tells `kit undo` what to do;
+  `note <name> turned|turn-after`; `handover <name> --live ...` after an undo or redo notes the check there, with the same refusals, and prints
+  the facts: what runs, what stays changed in the data, how to turn it around. `pending` and `stats` know an undo.
+- `claude/skills/feature/SKILL.md` "Undo", `codex/AGENTS.md` (points to it), `spec-template.md`, `claude/settings.json`, `codex/agent-kit.rules`,
+  `init-project` (template after-merge.sh: also run at an undo, never a step that changes data), `README.md`.
+
+## Tasks
+1. `lib/features.mjs`, `lib/iterate.mjs`, `bin/kit` + `tests/test-undo.mjs`, tests first.
+2. Skill, Codex rules, permissions, template, README + tests that they say the same.
+
+## Test plan
+`tests/test-undo.mjs`, with the real kit commands on throwaway projects in a temp folder, no network, own ports (44000+). The
+project of the request: after-merge.sh copies app.txt to a live folder next to the project.
+- undo: the live folder has the old version, the history keeps both, not "undone" before the look, "undone" after it.
+- after-merge.sh fails during the undo: exit 13, never "undone", then run again and finished without a second revert.
+- redo, also when it fails; PUBLISH=manual and push; no script; `git revert` by hand; database change: stops, `--code-only`, `--script-safe`.
+- overlap, unsaved changes, unknown name, no name, another merge running: nothing changed.
+- an older record, a feature without a record, an open work copy with the same name.
+
+## Try it
+1. In a project whose app is live, say "undo the last feature". You should see: what was taken out, that the earlier version is live again
+   and how that was checked, and what stays changed in your data. (auto: "the live folder has the old version")
+2. Say "put it back": the feature is live again, said the same way. (auto: "put back")
+
+## Acceptance checks
+- [ ] After an undo the live folder has the old version, and the history keeps the merge and its undo
+- [ ] "Undone" is shown only after somebody looked at the live app and said how
+- [ ] after-merge.sh fails during the undo: said plainly, `kit features` does not say undone, and it can be finished later
+- [ ] Published by a separate step: said plainly, and not "undone" before that step; nothing is pushed or deployed
+- [ ] Putting it back works the same way
+- [ ] Claude and Codex have the same steps and the same permissions for it
+- [ ] An undo runs nothing that changes data without the script being read first, and says what stays changed
+- [ ] `scripts/test.sh` passes
+
+## Team check
+
+## Review
+
+## Undo
+`git revert -m 1 <merge>` in the kit, then push it and update the machines. No data to recover: the records get one more list,
+which an older kit ignores.
+
+## Handover
+
+## Implementation notes
+The repository is public: no private name or address. Comments in the style of the files.
