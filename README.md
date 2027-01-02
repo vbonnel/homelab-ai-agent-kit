@@ -151,8 +151,8 @@ To undo a merged feature, just say: **"undo the last feature"**. To have it back
   `scripts/after-merge.sh` again. The agent then looks at the live app, and only after that it is called undone.
 - When the live app could not be put back, or waits for your own push, deployment or restart, you are told so, and `kit features`
   lists it under "Blocked" or "Undo to finish", not under "Undone".
-- Your data is never touched. When the feature changed data, you are told what stays changed. In that case the
-  agent has to read `scripts/after-merge.sh` before it may run again (`--script-safe`, or `--code-only` to leave it out).
+- Your data is never touched. When the feature changed data, you are told what stays changed. Unless its
+  plan clearly says no, the agent has to read `scripts/after-merge.sh` before it may run again (`--script-safe`, or `--code-only` to leave it out).
 - A feature you had improved goes out round by round, newest first. An undo that overlaps with later work changes nothing and says so.
 
 ### Passes, approval, feedback

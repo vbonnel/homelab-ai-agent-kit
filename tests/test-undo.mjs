@@ -1,36 +1,12 @@
 // `kit undo` and `kit redo`: the live app goes back with the code, and nobody says "undone" before the live app was
-// looked at. Throwaway projects driven by the real kit commands, no network.
+// looked at. Throwaway projects driven by the real kit commands, no network. What goes wrong on the way: test-undo-safe.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { KIT, project as anyProject, read } from './helpers/iterate-project.mjs';
+import { finished, project as anyProject, PUT_LIVE } from './helpers/undo-project.mjs';
 
-// The project of the request: scripts/after-merge.sh copies the app to a live folder next to it. It fails while
-// a file `down` is there. Every run is a line in $RUNS
-const PUT_LIVE = 'echo run >> "$RUNS"; [ ! -e "$REAL/../down" ] || { echo "the service does not start"; exit 5; }; mkdir -p "$REAL/../live" && cp app.txt "$REAL/../live/app.txt"';
-function project({ script = PUT_LIVE, ...options } = {}) {
-  const p = anyProject({ ports: '44000', ...options });
-  if (script) p.afterMerge(script);
-  const merge = (name = 'search', text = `app with ${name}\n`, header = '') => {
-    p.must(['start', name]);
-    p.spec(name, {}, header);
-    p.change(name, 'app.txt', text);
-    p.kit(['merge-anyway', name]);
-    return p.git('rev-parse', 'HEAD');
-  };
-  const live = () => readFileSync(join(p.root, 'live/app.txt'), 'utf8');
-  const runs = () => (existsSync(p.env.RUNS) ? readFileSync(p.env.RUNS, 'utf8').trim().split('\n').length : 0);
-  const down = (yes) => (yes ? writeFileSync(join(p.root, 'down'), '') : rmSync(join(p.root, 'down')));
-  const look = (live_, how = 'opened the app', name = 'search') => p.must(['iterate', 'handover', name, '--live', live_, how]);
-  // What the owner reads: never "undone" while the live app was not seen
-  const list = () => p.must(['features']);
-  const state = (name = 'search') => p.feature(name).state;
-  const head = () => p.git('rev-parse', 'HEAD');
-  return { ...p, merge, live, runs, down, look, list, state, head };
-}
-const finished = /^Undone \(/m;
+const project = (options) => anyProject({ ports: '44000', ...options });
 
 // ------------------------------------------------------------------------- the undo ---
 
@@ -122,7 +98,7 @@ test('a feature that was improved: newest first, back oldest first, and what is 
   const p = project();
   p.merge('search', 'one\n'); p.look('ok');
   p.must(['start', '--feedback', 'search']);
-  p.spec('search-2'); p.change('search-2', 'app.txt', 'two\n'); p.must(['merge-anyway', 'search-2']); p.look('ok', 'seen', 'search-2');
+  p.spec('search-2', {}, 'Database change: no'); p.change('search-2', 'app.txt', 'two\n'); p.must(['merge-anyway', 'search-2']); p.look('ok', 'seen', 'search-2');
   p.no(['undo', 'search'], undefined, /First: kit undo search-2/);
   p.no(['undo'], undefined, /last feature: kit undo search-2[^\n]*then: kit undo search\)/);
   assert.match(p.must(['undo', 'search-2']), /STILL IN: search\b/);
@@ -201,7 +177,7 @@ test('a revert by hand in a project with a live step is not called undone; kit u
 
 test('the feature that brought after-merge.sh itself: nothing puts the earlier app live, and that is said', () => {
   const p = project({ script: null });
-  p.must(['start', 'search']); p.spec('search');
+  p.must(['start', 'search']); p.spec('search', {}, 'Database change: no');
   mkdirSync(join(p.wt('search'), 'scripts'), { recursive: true });
   writeFileSync(join(p.wt('search'), 'scripts/after-merge.sh'), `#!/usr/bin/env bash\n${PUT_LIVE}\n`, { mode: 0o755 });
   p.change('search', 'app.txt', 'new\n');
@@ -211,6 +187,48 @@ test('the feature that brought after-merge.sh itself: nothing puts the earlier a
   assert.equal(r.status, 13);
   assert.equal(p.feature('search').waitingFor, 'blocked');
   p.no(['iterate', 'handover', 'search', '--live', 'none'], undefined, /after-merge\.sh/);
+});
+
+test('a script that the project got later puts the feature live too; one that was removed later is no failed undo', () => {
+  const p = project({ script: null });
+  p.merge('search', 'new\n'); p.look('none');
+  p.afterMerge(PUT_LIVE);
+  p.must(['undo', 'search', '--code-only']);
+  assert.notEqual(p.state(), 'undone', 'the script was left out');
+  p.no(['iterate', 'handover', 'search', '--live', 'none'], undefined, /live app/);
+  p.must(['undo', 'search']); p.look('ok');
+  p.merge('other', 'other\n'); p.look('ok', 'seen', 'other');
+  p.git('rm', '-q', 'scripts/after-merge.sh'); p.git('commit', '-q', '-m', 'restarted by hand from now on');
+  assert.match(p.must(['undo', 'other']), /there is no scripts\/after-merge\.sh/);
+  p.look('to-publish', 'the owner restarts it', 'other');
+  assert.equal(p.feature('other').byOwner, true);
+});
+
+test('undone where nothing ran stays undone when the project goes live, or is published, later', () => {
+  const p = project({ script: null });
+  p.merge('search', 'new\n'); p.look('none'); p.must(['undo', 'search']);
+  assert.equal(p.state(), 'undone');
+  p.afterMerge(PUT_LIVE);
+  assert.equal(p.state(), 'undone');
+  const q = project({ agentkit: 'PUBLISH=manual\n', script: null });
+  q.merge(); q.must(['undo', 'search']);
+  assert.equal(q.state(), 'undone', 'the live app never had it');
+  q.must(['published']);
+  assert.equal(q.state(), 'undone');
+});
+
+test('a live step next to a separate publication: a failure names a step that is possible, and the script counts before the first publication', () => {
+  const p = project({ agentkit: 'PUBLISH=manual\n' });
+  p.merge();
+  p.must(['undo', 'search', '--code-only']);
+  assert.notEqual(p.state(), 'undone', 'after-merge.sh had put it live here');
+  p.must(['undo', 'search']); p.look('ok');
+  p.merge('other'); p.must(['published']);
+  p.down(true);
+  const r = p.no(['undo', 'other'], undefined, /NOT LIVE/);
+  assert.doesNotMatch(r.all.match(/NEXT: .*/)[0], /to-publish/);
+  assert.match(r.all, /NEXT: [^\n]*--live failed/);
+  p.look('failed', 'does not start', 'other');
 });
 
 // ------------------------------------------------------------------------------ the data ---
@@ -232,106 +250,14 @@ test('a feature that changed data: nothing runs before the script was read, and 
   assert.equal(p.no(['redo', 'search'], undefined, /--script-safe/).status, 15);
 });
 
-test('no change of data in the plan, or no word about it: said as it is', () => {
+test('no change of data in the plan is said; without a clear no, the script has to be read first', () => {
   const p = project();
   p.merge('search', 'a\n', 'Database change: no');
   assert.match(p.must(['undo', 'search']), /DATA: [^\n]*no change/);
-  p.merge('other', 'b\n');
-  assert.match(p.must(['undo', 'other']), /DATA: [^\n]*does not say/);
-});
-
-// --------------------------------------------------------------------- nothing half done ---
-
-test('what can\'t be undone changes nothing: overlap, unsaved edits, wrong or missing name, inside a work copy', () => {
-  const p = project();
-  p.merge('search', 'one\n'); p.merge('other', 'two\n');
-  const same = (args, why, code) => {
-    const before = [p.head(), p.runs(), p.live(), p.git('status', '--porcelain')];
-    const r = p.no(args, undefined, why);
-    if (code) assert.equal(r.status, code, r.all);
-    assert.deepEqual([p.head(), p.runs(), p.live(), p.git('status', '--porcelain')], before);
-  };
-  same(['undo', 'search'], /OVERLAP[\s\S]*app\.txt/, 3);
-  assert.equal(existsSync(join(p.P, '.git/REVERT_HEAD')), false);
-  same(['undo'], /last feature[^\n]*other/i);
-  same(['undo', 'nothing'], /nothing/);
-  same(['undo', 'other', '--force'], /--force/);
-  same(['undo', '../other'], /Not the name/);
-  writeFileSync(join(p.P, 'app.txt'), 'edited by the owner\n');
-  same(['undo', 'other'], /app\.txt/, 7);
-  p.git('checkout', '--', 'app.txt');
-  p.must(['start', 'next']);
-  p.no(['undo', 'other'], 'next', /real project/);
-  // put back over later work: the same
-  p.must(['undo', 'other']); p.onMain('app.txt', 'three\n');
-  same(['redo', 'other'], /OVERLAP[\s\S]*app\.txt/, 3);
-  p.onMain('app.txt', 'one\n');
-  p.must(['undo', 'search']);
-  assert.equal(p.live(), 'hello\n');
-});
-
-test('without a name: an undo that is not finished is named first', () => {
-  const p = project();
-  p.merge('search', 'one\n'); p.merge('other', 'two\n');
-  p.must(['undo', 'other']);
-  const r = p.no(['undo'], undefined, /other/);
-  assert.match(r.all, /not finished[^\n]*other[\s\S]*last feature[^\n]*search/i);
-  assert.match(p.must(['status']), /other\n[^\n]*live app was not looked at/);
-});
-
-test('one at a time with a merge: waits, then gives up with nothing changed', async () => {
-  const p = project();
-  p.merge();
-  const before = p.head();
-  const holder = spawn('flock', [join(p.P, '.git/kit-merge.lock'), 'sh', '-c', 'echo held; exec sleep 30'], { stdio: ['ignore', 'pipe', 'ignore'], detached: true });
-  await new Promise((ok) => holder.stdout.once('data', ok));
-  try {
-    const r = spawnSync('bash', [KIT, 'undo', 'search'], { cwd: p.P, env: { ...p.env, KIT_MERGE_WAIT: '1' }, encoding: 'utf8' });
-    assert.equal(r.status, 11, r.stdout + r.stderr);
+  for (const [name, header] of [['silent', ''], ['vague', 'Database change: new column tags'], ['template', 'Database change: no | yes - <what changes>']]) {
+    const before = p.merge(name, `${name}\n`, header);
+    assert.equal(p.no(['undo', name], undefined, /--script-safe/).status, 15, name);
     assert.equal(p.head(), before);
-  } finally { process.kill(-holder.pid); }
-});
-
-// ------------------------------------------------------------------------------ the record ---
-
-test('a feature without a record, and one whose name is open again', () => {
-  const p = project();
-  p.merge(); rmSync(join(p.P, '.kit/iterate'), { recursive: true });
-  p.must(['undo', 'search']);
-  assert.notEqual(p.state(), 'undone');
-  p.must(['start', 'search']);
-  p.look('ok');
-  p.must(['iterate', 'stats']);
-  p.must(['discard', 'search']);
-  assert.equal(p.state(), 'undone');
-});
-
-test('the evidence page and the numbers follow', () => {
-  const p = project();
-  p.approved('search'); p.must(['merge', 'search']); p.look('ok', 'the box is there');
-  p.must(['undo', 'search']);
-  const page = () => readFileSync(join(p.P, '.kit/runs/search/review/index.html'), 'utf8');
-  p.look('ok', 'the box is gone');
-  assert.match(page(), /Taken out after this result[\s\S]*the box is gone[\s\S]*<h2>Result<\/h2>[\s\S]*the box is there/, 'the newest first, the result of the merge stays');
-  assert.equal(JSON.parse(p.must(['iterate', 'stats', '--json'])).after.withoutRevision, 0);
-  p.must(['redo', 'search']); p.look('ok', 'the box is back');
-  assert.match(page(), /Put back after this result[\s\S]*the box is back/);
-  assert.doesNotMatch(page(), /the box is gone/);
-});
-
-// -------------------------------------------------------------------------- Claude and Codex ---
-
-test('Claude and Codex: the same steps, the same permissions, and no bare git revert', () => {
-  const skill = read('claude/skills/feature/SKILL.md').split(/^## Undo/m)[1];
-  for (const text of ['kit undo <name>', 'kit redo <name>', 'kit iterate handover <name> --live', '--script-safe', '--code-only']) assert.ok(skill.includes(text), text);
-  assert.doesNotMatch(skill, /run `git revert/);
-  assert.match(read('codex/AGENTS.md'), /"Undo" in\s+`\/opt\/agent-kit\/claude\/skills\/feature\/SKILL\.md`/);
-  const rules = JSON.parse(read('claude/settings.json')).permissions;
-  for (const c of ['undo', 'redo']) {
-    assert.ok(rules.allow.includes(`Bash(kit ${c} *)`), c);
-    assert.match(read('codex/agent-kit.rules'), new RegExp(`\\["kit", "${c}"\\],\\s+decision = "allow"`));
-    assert.ok(read('README.md').includes(`\`kit ${c} <name>\``), c);
-    assert.ok(spawnSync('bash', [KIT, 'help'], { encoding: 'utf8' }).stdout.includes(`kit ${c} <name>`), c);
+    assert.match(p.must(['undo', name, '--script-safe']), /DATA: [^\n]*does not say/);
   }
-  assert.ok(rules.ask.includes('Bash(git push *)'), 'a push stays the owner\'s');
 });

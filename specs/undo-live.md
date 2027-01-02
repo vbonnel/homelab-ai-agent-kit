@@ -53,7 +53,7 @@ somebody looked at the live app.
 - They run without a permission question, like `kit merge`: the owner's sentence is the go-ahead ("with one sentence"), and
   each one can be turned around by the other. The skill allows them only on the owner's word.
 - scripts/after-merge.sh is the project's own way to go live, so the undo runs it too, the version that is in the code after the undo.
-- A feature whose plan says `Database change: yes`: that script might change data again. The command stops before it changes
+- A feature whose plan does not clearly say `Database change: no`: that script might change data again. The command stops before it changes
   anything, until the agent has read the script: `--script-safe` (it changes no data) or `--code-only` (it does: not run).
 - A feature that was improved after feedback (`x`, then `x-2`) has one merge for each round. They go out newest first (the kit refuses
   another order) and come back oldest first. The kit says what is still in. "Undo the last feature" means all its rounds;
@@ -103,7 +103,7 @@ somebody looked at the live app.
 2. Skill, Codex rules, permissions, template, README + tests that they say the same.
 
 ## Test plan
-`tests/test-undo.mjs`, with the real kit commands on throwaway projects in a temp folder, no network, own ports (44000+). The
+`tests/test-undo.mjs` and `tests/test-undo-safe.mjs`, with the real kit commands on throwaway projects in a temp folder, no network, own ports (44000+). The
 project of the request: after-merge.sh copies app.txt to a live folder next to the project.
 - undo: the live folder has the old version, the history keeps both, not "undone" before the look, "undone" after it.
 - after-merge.sh fails during the undo: exit 13, never "undone", then run again and finished without a second revert.
@@ -120,14 +120,14 @@ With a small, harmless feature.
 3. Say "put it back": the feature is live again, said the same way. (auto: "put back: the feature is live again, said the same way, also when that fails")
 
 ## Acceptance checks
-- [ ] After an undo the live folder has the old version, and the history keeps the merge and its undo
-- [ ] "Undone" is shown only after somebody looked at the live app and said how
-- [ ] after-merge.sh fails during the undo: said plainly, `kit features` does not say undone, and it can be finished later
-- [ ] Published by a separate step: said plainly, and not "undone" before that step; nothing is pushed or deployed
-- [ ] Putting it back works the same way
-- [ ] Claude and Codex have the same steps and the same permissions for it
-- [ ] With `Database change: yes`, undo and redo stop with nothing changed or run until `--script-safe` or `--code-only` is given; the output says what stays changed
-- [ ] `scripts/test.sh` passes
+- [x] After an undo the live folder has the old version, and the history keeps the merge and its undo. proof: test "undo: the live folder has the old version, and it is undone once somebody looked"
+- [x] "Undone" is shown only after somebody looked at the live app and said how. proof: same test, and "cut short after the code was changed", "a revert by hand in a project with a live step is not called undone"
+- [x] after-merge.sh fails during the undo: said plainly, `kit features` does not say undone, and it can be finished later. proof: test "after-merge.sh fails during the undo: said plainly, never "undone", finished later without a second revert"
+- [x] Published by a separate step: said plainly, and not "undone" before that step; nothing is pushed or deployed. proof: tests "published by a separate step: not undone before it, and the kit neither pushes nor deploys", "published by a push"
+- [x] Putting it back works the same way. proof: test "put back: the feature is live again, said the same way, also when that fails"
+- [x] Claude and Codex have the same steps and the same permissions for it. proof: test "Claude and Codex: the same steps, the same permissions, and no bare git revert"
+- [x] Unless the plan clearly says `Database change: no`, undo and redo stop with nothing changed or run until `--script-safe` or `--code-only` is given; the output says what stays changed. proof: tests "a feature that changed data: nothing runs before the script was read", "no change of data in the plan is said"
+- [x] `scripts/test.sh` passes. proof: `kit test`: all pass
 
 ## Team check
 - Product: an undo whose restart or deployment is still yours stays "to finish", never "undone"; the homelab docs are told only after the look.
@@ -137,6 +137,21 @@ With a small, harmless feature.
 - QA: a failed undo is never taken for a feature that is in; a look that finds a problem lets the live step run again.
 
 ## Review
+- P1 | significant | fixed | code | A feature improved a second time after an undone improvement could never be taken out | test "improved again after an undone improvement: the same name twice, and it can still go out"
+- P1 | significant | fixed | code | A feature from before the project had a live app was called undone although the live step had been left out | test "a script that the project got later puts the feature live too; one that was removed later is no failed undo"
+- P1 | significant | fixed | code | When the plan said nothing clear about data, the live step ran before anybody had read it | test "no change of data in the plan is said; without a clear no, the script has to be read first"
+- P1 | significant | fixed | code | After a failed undo in a project with its own publishing step, the kit named a next step that it then refused | test "a live step next to a separate publication: a failure names a step that is possible, and the script counts before the first publication"
+- P1 | significant | fixed | code | An undo was called failed for a wrong reason when the live step had been removed on purpose, later | test "a script that the project got later puts the feature live too; one that was removed later is no failed undo"
+- P1 | significant | fixed | code, architect | The kit could say that somebody had looked at the live app when nobody had | test "a feature without a record, and one whose name is open again"
+- P1 | significant | fixed | architect | An undo cut short at the wrong moment showed as undone, a put-back as live | test "cut short after the code was changed: to finish, also without a live step, and for a put-back"
+- P1 | significant | fixed | qa | The agent had no words for a put-back, nor for a project where nothing runs: you could have been told the opposite | test "Claude and Codex: the same steps, the same permissions, and no bare git revert"
+- P1 | significant | fixed | qa, architect | An undo made by hand and then published showed as undone before anybody had looked | test "by hand in a project that is published by a step: still not undone before a look"
+- P1 | minor | fixed | qa | A live step in a project that was never published was not counted as live | test "a live step next to a separate publication: a failure names a step that is possible, and the script counts before the first publication"
+- P1 | minor | fixed | qa | The agent was not told to finish an undo that was cut short before taking out another feature | the word "Not finished yet" in the skill, checked by the test "Claude and Codex"
+- P1 | minor | fixed | code | One damaged note file stopped the list of all features | test "a feature without a record, and one whose name is open again"
+- P1 | minor | fixed | code | The status of a feature that was taken out still said "done" | test "the evidence page and the numbers follow"
+- P1 | minor | fixed | architect | Reminders about an old undo by hand never ended | they stop after a week, as for merges; `kit features` still lists it
+- P1 | minor | left | qa | Features undone by hand before the kit kept records stay "undone" without a look | nobody knows more about them, and flagging all old ones would be noise; `kit undo <name>` checks one again
 
 ## Undo
 `git revert -m 1 <merge>` in the kit, then push it and update the machines. No data to recover: the records get one more list,

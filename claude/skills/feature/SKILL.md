@@ -306,13 +306,14 @@ check below runs, what to do with the findings, and when to stop. Each review ru
 ## Undo, and put back (only when the owner asks)
 Code and live app go back together, and **"undone" is said only after you looked at the live app**. Never a
 bare `git revert`: it leaves the live app as it was.
-1. Which one: `kit undo` without a name says it, and changes nothing. Tell the owner in one line. "The last feature"
+1. Which one: `kit undo` without a name says it, and changes nothing. `Not finished yet` comes first: finish that
+   one (point 3), and take nothing else out unless the owner meant another. Tell the owner in one line. "The last feature"
    is the whole feature: improved since (`<name>-2`, ...), its rounds go out one by one, newest first, each with
    points 3 to 5. "The last change" is the newest round only.
 2. Read `scripts/after-merge.sh` (when there is one) and "Undo" in `specs/<name>.md`. The undo runs that
    script again. It must not touch the owner's data, whatever the plan says: when it does, or may do so, use `--code-only`.
 3. `kit undo <name>`, from the real project (`timeout` 3600000). To put a feature back: `kit redo <name>`, same steps.
-   - Exit 15 (the feature changed data, nothing was done yet): the script changes no data: again with
+   - Exit 15 (the feature changed data, or its plan doesn't clearly say no; nothing was done yet): the script changes no data: again with
      `--script-safe`; it does, or you are not sure: `--code-only`.
    - Exit 13 (not live): the code is changed, the live app is not. Look at the app and the error. A cause you may
      fix (AGENTS.md): fix it, then the same command again, it runs only the live step. Else go on with `failed`.
@@ -323,10 +324,13 @@ bare `git revert`: it leaves the live app as it was.
    Then `kit iterate handover <name> --live <ok|failed|to-publish|none> "<what you saw>"`. Published by a separate
    step (`PUBLISH=`): `to-publish`; the push or the deployment is the owner's. Look again after it, then `ok`.
 5. Tell the owner, in this order:
-   - `ok`: "Undone: the earlier version is live again", and what you saw. Else never "undone": "It is out of the code, but the
-     live app still has it", why, and the one thing that is needed.
+   - An undo, `ok`: "Undone: the earlier version is live again", and what you saw. `failed` or `to-publish`: never "undone", but
+     "It is out of the code, but the live app still has it" (or does not work), why, and the one thing that is needed.
+   - Put back, `ok`: "Put back: the feature is live again", and what you saw. Else: "It is back in the code, but not live", why, and
+     what is needed.
+   - `none` (also when the kit says that there is nothing to look at live): "Undone. Nothing runs from this project", or "it was never published".
    - What stays changed in their data (`STAYS CHANGED`). Nothing of it is put back by the undo; recovering it is a change to
      a real database, so their decision. No word about data in the plan: look at the feature's changes and say what you found.
-   - How to turn it around: "say: put it back".
+   - How to turn it around: "say: put it back" (put back: "say: undo it").
 6. The feature's spec has a homelab docs message (`git show <its merge>:specs/<name>.md`): after an `ok`, not before, send one more, the way Step 6 says:
    `Homelab docs update. Undone on <date>: <the facts that are true again>` (put back: `Live again on <date>: <the facts>`).

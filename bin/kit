@@ -516,7 +516,7 @@ cmd_turn() { # $1=undo|redo, then <name> [--script-safe|--code-only]
   git -C "$main" symbolic-ref -q HEAD >/dev/null || die "The real project is not on a normal branch (detached). Ask Claude to fix that first." 8
   plan="$(iterate turning "$action" "$name" "$how")" || exit $?
   if [ "$plan" = "done" ]; then
-    say "ALREADY DONE: '$name' is $([ "$action" = undo ] && echo "out of" || echo "back in") the real project, and the live app was looked at. Nothing was changed."; return 0
+    say "ALREADY DONE: '$name' is $([ "$action" = undo ] && echo "out of" || echo "back in") the real project, and there is nothing left to do. Nothing was changed."; return 0
   fi
   local dirty; dirty="$(tracked_changes "$main")"
   if [ -n "$dirty" ]; then
@@ -528,6 +528,7 @@ cmd_turn() { # $1=undo|redo, then <name> [--script-safe|--code-only]
   if [ "${plan%% *}" = revert ]; then
     say "1/2 Changing the code..."
     mkdir -p "$main/.kit"; exclude_add ".kit/"
+    iterate note-turn "$name" begin "$action" || die "This could not be noted (see above). Nothing was changed."
     # shellcheck disable=SC2086
     if ! git -C "$main" revert --no-edit ${plan#revert } >/dev/null 2>"$main/.kit/undo-error.txt" 9>&-; then
       local files; files="$(git -C "$main" diff --name-only --diff-filter=U)"
@@ -997,7 +998,7 @@ Used by Claude / Codex during /feature, /consult and /init-project:
   kit merge-anyway <name>       merge without the agent's approval, when the owner says so (asks first)
   kit undo <name>               take a merged feature out again, in the code and live; then look at the live app
   kit redo <name>               put it back, the same way
-      --script-safe | --code-only    for a feature that changed data: scripts/after-merge.sh was read and changes none | don't run it
+      --script-safe | --code-only    unless its plan says that it changed no data: scripts/after-merge.sh was read and changes none | don't run it
   kit discard <name>            delete a work copy (real project untouched)
   kit homelab-docs              the session to tell when a change alters the homelab (HOMELAB_DOCS_SESSION), or none
   kit published                 note the current version as live (for the owner's deploy script, PUBLISH=manual)
