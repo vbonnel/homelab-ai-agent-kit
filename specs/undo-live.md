@@ -1,6 +1,6 @@
 # Undo puts the live app back too, not only the code
 
-Status: review pass 1
+Status: merging
 Idea: H-8
 Plan approved: by the agent, 2027-01-01
 Size: normal
@@ -158,6 +158,15 @@ With a small, harmless feature.
 which an older kit ignores.
 
 ## Handover
+**Decisions I need to make**: none for the feature. Pushing the kit to GitHub stays yours: the other machines get it after that.
+**How to try it**: see "Try it", in a project whose app is live, with a small harmless feature.
+**What was built**: "undo the last feature" takes the feature out of the code and puts the earlier app live again; "put it back" does the
+opposite. It is called undone only after somebody looked at the live app; until then `kit features` lists it under "Undo to finish" or
+"Blocked". Your data is not touched, and you are told what stays changed. The same commands and rules for Claude and Codex. Both may run
+them without a permission question, only when you ask for an undo.
+**What each pass improved**: see Team check and Review.
+**Open issues and suggestions**: features undone by hand before the kit kept records stay "undone" without a look. An existing
+scripts/after-merge.sh that also changes data should lose that step: an undo runs the script again.
 
 ## Implementation notes
 The repository is public: no private name or address. Comments in the style of the files.
