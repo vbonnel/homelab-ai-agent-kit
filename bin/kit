@@ -301,6 +301,10 @@ run_script() { # $1=where its output goes; scripts/test.sh of this folder, on th
   timeout "${KIT_TEST_TIMEOUT:-30m}" bash scripts/test.sh > "$1" 2>&1
 }
 
+no_test_yet() { # scripts/test.sh as /init-project made it, nothing added to its own lines (the same rule as in lib/change.mjs)
+  grep -q '^[^#]*No tests configured yet' scripts/test.sh \
+    && ! grep -qvE '^[[:space:]]*($|#|[A-Za-z_]+=|cd "\$ROOT"; export ROOT MAIN$|(set|cd|export|mkdir|echo)[^;&|]*$)' scripts/test.sh
+}
 run_tests() {
   need_repo
   local root; root="$(here_root)"; cd "$root" || exit 1
@@ -309,7 +313,7 @@ run_tests() {
   local out=".kit/test-output.txt" rc version
   version="$(files_version)"; rm -f .kit/test-result
   run_script "$out"; rc=$?
-  if grep -q '^[^#]*No tests configured yet' scripts/test.sh; then
+  if no_test_yet; then
     rc=1; echo "NO TEST YET: scripts/test.sh is as /init-project made it. This change brings the first real check; then take that line out." >> "$out"
   fi
   printf '%s %s %s\n' "$version" "$rc" "$(date -u +%FT%TZ)" > .kit/test-result   # read by kit iterate

@@ -9,7 +9,7 @@ import { changedChecks } from '../lib/change.mjs';
 import { project as anyProject, read } from './helpers/iterate-project.mjs';
 
 // null: the file goes away
-const write = (root, files) => { for (const [file, text] of Object.entries(files)) { if (text === null) rmSync(join(root, file)); else { mkdirSync(dirname(join(root, file)), { recursive: true }); writeFileSync(join(root, file), text); } } };
+const write = (root, files) => { for (const [file, text] of Object.entries(files)) { if (text === null) rmSync(join(root, file), { force: true }); else { mkdirSync(dirname(join(root, file)), { recursive: true }); writeFileSync(join(root, file), text); } } };
 const save = (p, files) => { write(p.P, files); p.git('add', '-A'); p.git('commit', '-q', '-m', 'files'); };
 // An app that is two files, and its tests: each script in tests/ looks at one of them
 const RUN = 'for f in tests/*.sh; do echo "== $f"; bash "$f" || { echo "FAILED: $f"; exit 1; }; done';
@@ -25,15 +25,26 @@ const OLD = '- OLD | asked | The list was sorted by date, now by priority | "by 
 
 // ---------------------------------------------------------------------- which checks changed ---
 
-test('a check that lost a line counts as changed, and so does the test script; a new test, a moved line, a remark or a page does not', () => {
+test('a check counts as changed when a line of it is gone or one came in that switches checks off, and so do the test script and settings; a new test, a remark or a page does not', () => {
   const p = project({}, {
     'tests/a.test.js': "// how it was\nimport { x } from './x.js';\ntest('one', () => {\n  ok(1);\n});\n", 'tests/b.test.js': "test('two', () => ok(2));\n", 'tests/README.md': 'How they run\n', 'tests/say.sh': 'echo "start"\necho "$OUT" | grep -q right\n',
-    'playwright.config.ts': 'retries: 0,\n', 'scripts/check-links.mjs': 'check(all);\n', 'scripts/build.sh': 'make\n', 'package.json': '{"scripts":{"test:unit":"node --test","build":"vite build"}}\n',
+    'playwright.config.ts': 'retries: 0,\n', 'scripts/check-links.mjs': 'check(all);\n', 'scripts/build.sh': 'make\n', 'app/test_api.py': 'def test_ok():\n    assert ok\n', 'tests/look.png': 'PNG\0one', 'package.json': '{"scripts":{"test:unit":"node --test","build":"vite build"}}\n',
   });
   const a = readFileSync(join(p.P, 'tests/a.test.js'), 'utf8');
   for (const [files, changed] of [
     [{ 'tests/a.test.js': a.replace('ok(1)', 'ok(true)') }, ['tests/a.test.js']],
     [{ 'tests/a.test.js': a.replace("test('one'", "test.skip('one'") }, ['tests/a.test.js']],
+    [{ 'app/test_api.py': 'def test_ok():\n    assert True\n' }, ['app/test_api.py']],
+    [{ 'tests/look.png': 'PNG\0two' }, ['tests/look.png']],
+    // Taken out of an old test: that a new one has the same line, or another file, does not help
+    [{ 'tests/a.test.js': a.replace('  ok(1);\n', ''), 'tests/c.test.js': "test('three', () => {\n  ok(1);\n});\n" }, ['tests/a.test.js']],
+    [{ 'tests/b.test.js': null, 'tests/b.test.js.off': "test('two', () => ok(2));\n" }, ['tests/b.test.js']],
+    // Nothing is gone, and still the check is out of the run
+    ...['  return;\n', '  test.skip();\n', '  process.exit(0);\n', '  /*\n'].map((line) => [{ 'tests/a.test.js': a.replace('  ok(1);\n', `${line}  ok(1);\n`) }, ['tests/a.test.js']]),
+    ...['exit 0', 'exit', 'set +e', 'true || true'].map((line) => [{ 'tests/say.sh': `echo "start"\n${line}\necho "$OUT" | grep -q right\n` }, ['tests/say.sh']]),
+    [{ 'app/test_api.py': '@pytest.mark.skip\ndef test_ok():\n    assert ok\n' }, ['app/test_api.py']],
+    [{ 'playwright.config.ts': "retries: 0,\ntestIgnore: 'tests/a*',\n" }, ['playwright.config.ts']],
+    [{ 'conftest.py': "collect_ignore = ['app']\n" }, ['conftest.py']],
     [{ 'tests/b.test.js': null }, ['tests/b.test.js']],
     [{ 'tests/say.sh': 'echo "done"\n' }, ['tests/say.sh']],
     [{ 'playwright.config.ts': 'retries: 5,\n' }, ['playwright.config.ts']],
@@ -42,7 +53,7 @@ test('a check that lost a line counts as changed, and so does the test script; a
     [{ 'package.json': '{"scripts":{"test:unit":"true","build":"vite build"}}\n' }, ['package.json']],
     [{ 'package.json': '{"scripts":{"test:unit":"node --test","test:new":"node new","build":"make"}}\n' }, []],
     [{ 'tests/c.test.js': "test('three', () => ok(3));\n", 'tests/a.test.js': `${a}test('four', () => ok(4));\n` }, []],
-    [{ 'tests/b.test.js': null, 'tests/deep/c.test.js': "describe('all', () => {\n  test('two', () => ok(2));\n});\n" }, []],
+    [{ 'tests/say.sh': 'echo "start"\ntrap stop EXIT\necho "$OUT" | grep -q right\ntest -e x || { echo "no x"; exit 1; }\n' }, []],
     [{ 'tests/a.test.js': a.replace('how it was', 'how it is').replace('./x.js', './y.js') }, []],
     [{ 'tests/say.sh': 'echo "here we go"\necho "$OUT" | grep -q right\n' }, []],
     [{ 'tests/README.md': 'Differently\n', 'scripts/build.sh': 'make all\n', 'list.txt': 'empty\n' }, []],
@@ -166,6 +177,34 @@ test('a repair after the review that fails a check from before needs one more fr
   p.must(['iterate', 'approve'], 'search'); p.must(['merge', 'search']);
 });
 
+test('what failed when the reviewers looked may go on failing, something new that fails may not', () => {
+  const BOTH = 'bad=0\ngrep -qx "sorted by date" list.txt || { echo "FAILED: the order ($(date +%N) ms)"; bad=1; }\ngrep -qx "Notes" title.txt || { echo "FAILED: the title"; bad=1; }\nexit $bad\n';
+  const p = project({}, { 'tests/list.sh': null, 'tests/title.sh': null, 'tests/both.sh': BOTH });
+  const order = BOTH.replace('by date', 'by priority');
+  built(p, 'order', { 'list.txt': 'sorted by priority\n', 'tests/both.sh': order }, { ...ASKED, Review: OLD });
+  p.no(['test', '--before'], 'order', /FAILED: the order/); p.must(['iterate', 'begin', '1'], 'order');
+  p.change('order', 'more.txt'); p.must(['test'], 'order'); p.no(['test', '--before'], 'order', /FAILED: the order/);
+  p.must(end, 'order'); p.must(['iterate', 'approve'], 'order');
+  // The same check of the same file, and now the title is broken too
+  p.must(['iterate', 'answered', 'one more thing'], 'order'); p.must(['iterate', 'begin', '1'], 'order');
+  write(p.wt('order'), { 'title.txt': 'Broken\n', 'tests/both.sh': order.replace('"Notes"', '"Broken"') }); p.must(['save', 'a repair'], 'order');
+  p.must(['test'], 'order'); p.no(['test', '--before'], 'order', /FAILED: the title/); p.must(end, 'order');
+  p.no(['iterate', 'approve'], 'order', /only since the last review \(FAILED: the title\).*fresh reviewer/);
+  p.must(['iterate', 'recheck', 'the title, by qa'], 'order'); p.must(['iterate', 'approve'], 'order');
+});
+
+test('long words of the owner are theirs as well', () => {
+  const LONG = `sort the list by priority, and when two have the same one the older comes first, ${'then the next, '.repeat(30)}and so on until the end`;
+  const p = project();
+  built(p, 'long', BY_PRIORITY, { Request: `Please ${LONG}.`, Review: OLD.replace('"by priority"', `asked: "${LONG}"`) });
+  p.no(['test', '--before'], 'long', /FAILED/); p.must(['iterate', 'begin', '1'], 'long'); p.must(end, 'long');
+  p.must(['iterate', 'answered', `${LONG}, and call it "My notes"`], 'long');
+  write(p.wt('long'), { 'title.txt': 'My notes\n', 'tests/title.sh': 'grep -qx "My notes" title.txt\n' }); p.must(['save', 'the answer'], 'long');
+  p.must(['test'], 'long'); p.no(['test', '--before'], 'long', /FAILED/);
+  plan(p, 'long', { Request: 'Sort it.', Review: '- OLD | asked | The title was Notes, now My notes | asked: "call it My notes"' });
+  p.must(['iterate', 'begin', '1'], 'long');
+});
+
 // -------------------------------------------------------------- the rules of the real project ---
 
 test('the rules for the review are those of the real project, not of the change', () => {
@@ -189,6 +228,10 @@ test('a project without a test: the first feature brings one', () => {
   p.change('first', 'scripts/test.sh', TEMPLATE.replace(/^echo "No tests configured yet.*$/m, 'test -e more.txt'));
   assert.doesNotMatch(p.must(['test'], 'first'), /EARLIER/);
   p.must(['iterate', 'begin', '1'], 'first');
+  // Real checks above a line that was forgotten: they count
+  const q = project({ testSh: `${RUN}\necho "No tests configured yet - edit scripts/test.sh"` });
+  built(q, 'empty', { 'list.txt': 'nothing works\n', 'scripts/test.sh': 'exit 0\n' });
+  q.no(['iterate', 'begin', '1'], 'empty', /kit test --before/);
 });
 
 // ------------------------------------------------------------------------------- around it ---
