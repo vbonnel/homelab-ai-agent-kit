@@ -1,6 +1,6 @@
 # The kit's tests clean up after themselves
 
-Status: review pass 1
+Status: ready to merge
 Plan approved: by the agent, 2027-01-02
 Size: small
 Database change: no
@@ -32,6 +32,14 @@ Nothing to open.
 ## Review
 - P1 | minor | fixed | qa | When the clean-up itself failed, a good test run counted as failed: a merge could be refused for no reason | test "a good run stays good when its folder can't be removed"
 - P1 | minor | fixed | qa | On a Mac, the new test did not notice a missing clean-up | the clean-up taken out on purpose: the test fails, there too
+
+## Handover
+**Decisions I need to make**: None.
+**How to try it**: nothing to do, it only concerns the kit's own tests.
+**What was built**: a test run of the kit removes its throwaway projects when it ends. Before, each run left about 170 of them in /tmp,
+which is memory in some containers.
+**What each pass improved**: see the facts of the kit.
+**Open issues and suggestions**: the folders of earlier runs stay until the next restart of the container; a run stopped by force still leaves its own.
 
 ## Undo
 `kit undo tests-leave-nothing`. No data to recover.
