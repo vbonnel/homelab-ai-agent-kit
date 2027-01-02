@@ -564,6 +564,7 @@ test('init-project: REVIEW.md, preview and internet-facing lines, test checklist
 test('kit help and the README list the new commands', () => {
   const help = spawnSync('bash', [KIT, 'help'], { encoding: 'utf8' }).stdout;
   for (const c of ['kit ports', 'kit review', 'kit shots']) assert.ok(help.includes(c), `help: ${c}`);
+  assert.ok(help.includes('(`kit features` shows it)'), 'the help names that command, it does not run it');
   const readme = read('README.md');
   for (const c of ['kit ports', 'kit review', 'kit shots setup', 'kit shots --check', 'kit-qa-reviewer', 'REVIEW.md', '/_kit/review/', 'superpowers']) {
     assert.ok(readme.includes(c), `README: ${c}`);

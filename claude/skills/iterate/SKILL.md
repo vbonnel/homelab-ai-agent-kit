@@ -18,7 +18,10 @@ the next step: start there in a resumed session.
 - The owner wants a finished feature improved: go to "Feedback".
 
 ## A pass
-Before pass 1: the feature is complete, docs included, all is saved, `kit test` passes.
+Before pass 1: the feature is complete, docs included, all is saved, `kit test` passes. It says `EARLIER CHECKS CHANGED`:
+`kit test --before` runs them as they were, on the new code. One that fails is something you broke, to repair; or it is right, and gets
+an `OLD` line in `## Review` (the form is printed): what works differently now, with the owner's own words that ask for it. The
+reviewers judge these lines and the owner reads them. A later fix changes the code: both commands again before `kit iterate approve`.
 
 1. `kit iterate begin 1`. It notes the version to come back to and writes the files for the reviewers:
    `BRIEF:` (the request, the acceptance checks, the last test run) and `CHANGES:`; a long change has its tests

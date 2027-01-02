@@ -169,6 +169,11 @@ skill `iterate` says what to do. `kit iterate help` lists its commands.
   merges only the approved version (exit 14 otherwise). When the project changed meanwhile, it tests the two
   together first. A merge that failed on a conflict, the tests or the docs needs its repair looked at
   (`kit iterate recheck`).
+- **Checks from before.** A feature that changes or removes an existing test, `scripts/test.sh` or the settings of the
+  tests is judged by the old ones too: `kit test --before` runs them as they were, on the new code. One that fails is a
+  break to repair, or the plan quotes your words that ask for the change; a fresh reviewer judges that, and the result
+  says what works differently than before. The review rules (`REVIEW.md`, `Internet-facing:`) are read from the real
+  project, not from the change. A project without a test fails `kit test` until a feature brings one.
 - **What still needs you.** What `AGENTS.md` or the kit's rules keep for you: a change to a real database, a new
   package, a push, a deployment, a password. The agent asks for that one thing and the work shows as **Blocked**
   (`kit iterate block`). To merge something it refuses, say so: `kit merge-anyway <name>` asks you first.

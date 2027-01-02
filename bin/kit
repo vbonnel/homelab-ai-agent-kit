@@ -287,20 +287,64 @@ files_version() {
 
 cmd_test() {
   need_repo
+  local changed
+  case "${1:-}" in "") ;; --before) test_before; return ;; *) die "Usage: kit test [--before]" ;; esac
+  run_tests || return
+  in_workcopy || return 0
+  changed="$(iterate earlier "$(files_version)" 2>/dev/null)"
+  [ -z "$changed" ] || say "EARLIER CHECKS CHANGED: $changed. They judge this feature too, as they were: kit test --before"
+}
+
+run_script() { # $1=where its output goes; scripts/test.sh of this folder, on the ports of this work copy
+  local base; base="$(port_base .)"
+  if [ -n "$base" ]; then export KIT_PORT_BASE="$base"; else unset KIT_PORT_BASE; fi
+  timeout "${KIT_TEST_TIMEOUT:-30m}" bash scripts/test.sh > "$1" 2>&1
+}
+
+run_tests() {
+  need_repo
   local root; root="$(here_root)"; cd "$root" || exit 1
   [ -f scripts/test.sh ] || die "No test script (scripts/test.sh). Run /init-project first." 2
   mkdir -p .kit; exclude_add ".kit/"
-  local out=".kit/test-output.txt" rc base version
+  local out=".kit/test-output.txt" rc version
   version="$(files_version)"; rm -f .kit/test-result
-  base="$(port_base "$root")"
-  if [ -n "$base" ]; then export KIT_PORT_BASE="$base"; else unset KIT_PORT_BASE; fi
-  timeout "${KIT_TEST_TIMEOUT:-30m}" bash scripts/test.sh > "$out" 2>&1; rc=$?
+  run_script "$out"; rc=$?
+  if grep -q '^[^#]*No tests configured yet' scripts/test.sh; then
+    rc=1; echo "NO TEST YET: scripts/test.sh is as /init-project made it. This change brings the first real check; then take that line out." >> "$out"
+  fi
   printf '%s %s %s\n' "$version" "$rc" "$(date -u +%FT%TZ)" > .kit/test-result   # read by kit iterate
   if [ $rc -eq 0 ]; then
     say "TESTS PASSED"; tail -n 15 "$out"
   else
     say "TESTS FAILED (exit $rc). Last lines (full output: $root/$out):"; tail -n 60 "$out"
   fi
+  return $rc
+}
+
+# Checks from before that this feature changed also run as they were, on its code: nothing is judged only by checks
+# it changed itself. In a checkout of its own inside .kit/, so that no file of the work copy moves.
+drop_before() { git -C "$1" worktree remove --force "$1/.kit/before" 2>/dev/null; rm -rf "$1/.kit/before"; git -C "$1" worktree prune; }
+test_before() {
+  in_workcopy || die "Run this inside a work copy."
+  local root dir out version changed rc d; root="$(here_root)"; cd "$root" || exit 1
+  dir="$root/.kit/before"; out="$root/.kit/test-before.txt"
+  mkdir -p .kit; exclude_add ".kit/"
+  version="$(files_version)"; rm -f .kit/test-before
+  drop_before "$root"   # of a run that was cut short
+  # shellcheck disable=SC2064
+  trap "drop_before '$root'" EXIT
+  changed="$(iterate earlier "$version" "$dir")" || exit 1
+  if [ -z "$changed" ]; then say "EARLIER CHECKS: this feature changed none of them, kit test runs them all. Nothing to do."; return 0; fi
+  # The settings, ports and installed packages of this work copy
+  mkdir -p "$dir/.kit"; cp .kit/ports "$dir/.kit/" 2>/dev/null; cp .env "$dir/.env" 2>/dev/null
+  while IFS= read -r d; do
+    [ -e "$dir/$d" ] || { mkdir -p "$(dirname "$dir/$d")"; ln -s "$(readlink -f "$d")" "$dir/$d"; }
+  done < <(find . -maxdepth 5 \( -name .git -o -name .kit -o -name .claude \) -prune -o \( -name node_modules -o -name venv -o -name .venv \) -prune -print)
+  ( cd "$dir" && run_script "$out" ); rc=$?
+  printf '%s %s %s\n' "$version" "$rc" "$(date -u +%FT%TZ)" > .kit/test-before   # read by kit iterate
+  if [ $rc -eq 0 ]; then say "EARLIER CHECKS PASSED: as they were before this feature, on its code ($changed)."; return 0; fi
+  say "EARLIER CHECKS FAILED (exit $rc): as they were before this feature, on its code ($changed). Last lines (full output: $out):"; tail -n 60 "$out"
+  iterate earlier --form
   return $rc
 }
 
@@ -337,7 +381,7 @@ iterate() {
 cmd_iterate() {
   need_repo
   # What the other kit commands note is theirs alone: by hand, it would approve a version or give passes back
-  case "${1:-}" in gate|started|note|merged|feedback|pending|turning|note-turn|turned) die "'kit iterate $1' is for kit itself. See: kit iterate help" ;; esac
+  case "${1:-}" in gate|started|note|merged|feedback|pending|turning|note-turn|turned|earlier) die "'kit iterate $1' is for kit itself. See: kit iterate help" ;; esac
   iterate "$@" || exit $?
   [ "${1:-}" = handover ] && [ -f "$(main_root)/.kit/runs/$2/review/index.html" ] && say "EVIDENCE: $(review_url "$(main_root)" "$2")"
   return 0
@@ -435,7 +479,7 @@ Nothing was merged. Claude must update the work copy with the latest project fir
 
     say "4/6 Running the tests in the work copy..."
     tested="$(git -C "$wt" rev-parse HEAD)"
-    ( cd "$wt" && cmd_test ) 9>&- || die "Tests failed - nothing was merged." 4
+    ( cd "$wt" && run_tests ) 9>&- || die "Tests failed - nothing was merged." 4
 
     load_project_conf "$wt"
     if [ -f "$wt/$DOCS_DIR/package.json" ] && [ -d "$main/$DOCS_DIR/node_modules" ]; then
@@ -983,7 +1027,7 @@ kit - homelab agent kit helper (normally used by Claude, not typed by you)
 
 Used by Claude / Codex during /feature, /consult and /init-project:
   kit start <name> [--anyway]   create a work copy (branch feature/<name>, its own block of ports)
-      --idea W-17               the number of the owner's idea it starts from (`kit features` shows it)
+      --idea W-17               the number of the owner's idea it starts from (\`kit features\` shows it)
   kit start --feedback <name>   what the owner wants improved in a merged feature: a work copy linked to it, one round counted
   kit ports                     this work copy's ports (KIT_PORT_BASE: tests +0..49, previews +50..99)
   kit shots [--check] [--phone|--desktop] [--name n] [--full] <address>...
@@ -992,6 +1036,7 @@ Used by Claude / Codex during /feature, /consult and /init-project:
   kit review [<name>]           the review page (summary, try it, screenshots, review, changes), kept after the merge
   kit save "msg" [--main]       save (commit) - refuses secrets and huge files
   kit test                      run scripts/test.sh, keep output in .kit/
+  kit test --before             a feature changed checks that were there before: run them as they were, on its code
   kit diff [--stat]             changes made in this work copy
   kit iterate ...               the review passes, the agent's approval, the handover (see: kit iterate help)
   kit merge <name>              check the approval, test, then merge a work copy into the real project

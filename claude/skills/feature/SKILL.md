@@ -48,7 +48,8 @@ little time and often works from a phone: short plain messages, no git jargon.
   (`--authorized-once`) or inside a scope the owner enabled (`consult scope enable`).
   How to run it: the consult skill. Check its advice yourself; provider unavailable:
   say so in one line and go on.
-- Never weaken or delete tests. Never read `.env`. Never touch a real database
+- Never weaken or delete tests: an existing one changes only when the owner asked for what is different, or when the test
+  alone is out of date. Never read `.env`. Never touch a real database
   or real outside services (see AGENTS.md).
 
 ## Step 0 - Where are we?
@@ -291,7 +292,7 @@ check below runs, what to do with the findings, and when to stop. Each review ru
    1. **Decisions I need to make**: normally "None". Blocked: what is missing and why.
    2. **How to try it**: 1-2 minutes of steps, a link that works, what they should see. Say when it
       is a preview and not the live app.
-   3. **What was built**: what they will notice; merged and live, or "Merged, to publish"; how to undo it
+   3. **What was built**: what they will notice, and each `Works differently than before` the kit printed; merged and live, or "Merged, to publish"; how to undo it
       ("say: undo the last feature", and the data to recover, if any).
    4. **What each pass improved**: always, from what `kit iterate handover` printed (blocked:
       `kit iterate status`), in the owner's language, first in one plain sentence: was the checking worth its tokens?
