@@ -1,8 +1,8 @@
 # Undo puts the live app back too, not only the code
 
-Status: planning
+Status: approved
 Idea: H-8
-Plan approved:
+Plan approved: by the agent, 2027-01-01
 Size: normal
 Database change: no
 New settings (.env keys): none
@@ -55,6 +55,9 @@ somebody looked at the live app.
 - scripts/after-merge.sh is the project's own way to go live, so the undo runs it too, the version that is in the code after the undo.
 - A feature whose plan says `Database change: yes`: that script might change data again. The command stops before it changes
   anything, until the agent has read the script: `--script-safe` (it changes no data) or `--code-only` (it does: not run).
+- A feature that was improved after feedback (`x`, then `x-2`) has one merge for each round. They go out newest first (the kit refuses
+  another order) and come back oldest first. The kit says what is still in. "Undo the last feature" means all its rounds;
+  "undo the last change" means the newest one: the skill says so.
 - Until somebody has looked, an undo is listed as "to finish", not as undone.
 - An undo made by hand (`git revert` without the kit) in a project with a live step is "to finish" too. Features merged before
   the kit kept records stay as they are shown today: nobody knows more about them.
@@ -73,20 +76,26 @@ somebody looked at the live app.
     11), no unsaved changes (7); then
     - to do: `git revert` (`-m 1` for a merge, the undo's version for a redo). Overlap: taken back, files named, exit 3.
     - done in the code already, live not confirmed: only the live step runs again, no second revert.
+    - looked at and found wrong: the live step runs again too. The stop for changed data counts here as well.
     - done and confirmed: says so, changes nothing.
-    - live step: `go_live`; script fails: exit 13 and "NOT LIVE". No script: says that nothing put the app live.
-    - prints what stays changed in the data, from the plan that was merged, and the next step (look, then handover).
+    - live step: `go_live`; script fails: exit 13 and "NOT LIVE". No script: says that nothing put the app live;
+      the feature brought the script itself, so it is gone now: "NOT LIVE", exit 13. The feature changed the script: said.
+    - prints what stays changed in the data, from the plan that was merged, a restart the plan names, and the next step (look, then handover).
   - `UNDO:` lines name `kit undo`; "merged, then undone" names `kit redo`; help; `turning` is internal.
 - `lib/features.mjs`: `readMerged(main)` exported (finished features, without open work copies over them). Undone or put back: the record's
   entry for exactly that version decides:
   - script failed, or looked at and not good: `waiting`/`blocked`, with `undone: true` for an undo;
-  - not looked at: `to-publish`, `undone: true`, `unchecked: true`; separate publishing step done since: `undone`, `unchecked`;
-  - looked at: `undone`. Put back: as a merge (`live`, `unchecked` until looked at, blocked when it failed).
+  - not looked at: `to-publish`, `undone: true`, `unchecked: true`, also when the separate publishing step was done since;
+  - looked at, and a restart or a deployment of the owner is still to come (`--live to-publish`): `to-publish`, `undone: true`;
+  - looked at and good (`ok`), or nothing runs from the project (`none`, refused when the merge had a live step): `undone`;
+  - never published at all (PUBLISH): `undone` at once, the live app never had it.
+  Put back: as a merge (`live`, `unchecked` until looked at, blocked when it failed).
   - Text: a group of its own, "Undo to finish"; the word undone only for the finished ones.
 - `lib/iterate.mjs`: `turns` in the record (version, undone, when, script's exit code, check). `turning` tells `kit undo` what to do;
   `note <name> turned|turn-after`; `handover <name> --live ...` after an undo or redo notes the check there, with the same refusals, and prints
-  the facts: what runs, what stays changed in the data, how to turn it around. `pending` and `stats` know an undo.
-- `claude/skills/feature/SKILL.md` "Undo", `codex/AGENTS.md` (points to it), `spec-template.md`, `claude/settings.json`, `codex/agent-kit.rules`,
+  the facts: what runs, what stays changed in the data, how to turn it around. `pending` and `stats` know an undo; a failed undo never
+  counts as a merged feature (feedback, "already merged").
+- `claude/skills/feature/SKILL.md` "Undo" (the homelab docs message goes only after the look), `codex/AGENTS.md` (points to it), `spec-template.md`, `claude/settings.json`, `codex/agent-kit.rules`,
   `init-project` (template after-merge.sh: also run at an undo, never a step that changes data), `README.md`.
 
 ## Tasks
@@ -99,13 +108,16 @@ project of the request: after-merge.sh copies app.txt to a live folder next to t
 - undo: the live folder has the old version, the history keeps both, not "undone" before the look, "undone" after it.
 - after-merge.sh fails during the undo: exit 13, never "undone", then run again and finished without a second revert.
 - redo, also when it fails; PUBLISH=manual and push; no script; `git revert` by hand; database change: stops, `--code-only`, `--script-safe`.
-- overlap, unsaved changes, unknown name, no name, another merge running: nothing changed.
+- improvements: newest first, and back oldest first. The look finds a problem after a script that worked: run again.
+- overlap (undo and redo), unsaved changes, unknown name, no name, another merge running: nothing changed.
 - an older record, a feature without a record, an open work copy with the same name.
 
 ## Try it
+With a small, harmless feature.
 1. In a project whose app is live, say "undo the last feature". You should see: what was taken out, that the earlier version is live again
-   and how that was checked, and what stays changed in your data. (auto: "the live folder has the old version")
-2. Say "put it back": the feature is live again, said the same way. (auto: "put back")
+   and how that was checked, and what stays changed in your data. (auto: "undo: the live folder has the old version, and it is undone once somebody looked")
+2. Ask "where do my features stand?": it is under Undone.
+3. Say "put it back": the feature is live again, said the same way. (auto: "put back: the feature is live again, said the same way, also when that fails")
 
 ## Acceptance checks
 - [ ] After an undo the live folder has the old version, and the history keeps the merge and its undo
@@ -114,10 +126,15 @@ project of the request: after-merge.sh copies app.txt to a live folder next to t
 - [ ] Published by a separate step: said plainly, and not "undone" before that step; nothing is pushed or deployed
 - [ ] Putting it back works the same way
 - [ ] Claude and Codex have the same steps and the same permissions for it
-- [ ] An undo runs nothing that changes data without the script being read first, and says what stays changed
+- [ ] With `Database change: yes`, undo and redo stop with nothing changed or run until `--script-safe` or `--code-only` is given; the output says what stays changed
 - [ ] `scripts/test.sh` passes
 
 ## Team check
+- Product: an undo whose restart or deployment is still yours stays "to finish", never "undone"; the homelab docs are told only after the look.
+- Architect: the feature that brought the live step itself takes it away at the undo: that is "not live", not "nothing to do".
+- Architect: after you deploy an undo, somebody still looks before it is called undone.
+- Architect: a feature you had improved goes out round by round, and the kit says what is still in.
+- QA: a failed undo is never taken for a feature that is in; a look that finds a problem lets the live step run again.
 
 ## Review
 
