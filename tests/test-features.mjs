@@ -303,3 +303,12 @@ test('Codex is told the same statuses: none that reads as waiting for the owner,
   for (const line of ['`planning`', '`approved`', '`building`', '`review pass 1`', '`merging`', 'kit iterate block']) assert.ok(rules.includes(line), line);
   for (const file of ['codex/AGENTS.md', 'claude/skills/iterate/SKILL.md']) assert.doesNotMatch(read(file), /plan ready|ready to merge/, file);
 });
+
+// -------------------------------------------------------------- the kit's own folder ---
+
+test('the kit brings no .agentkit to the machines: a folder with one counts as a project', () => {
+  const kit = join(import.meta.dirname, '..');
+  const git = (...args) => spawnSync('git', ['-C', kit, ...args], { encoding: 'utf8' });
+  assert.equal(git('ls-files', '.agentkit').stdout, '', 'not in the repository');
+  assert.equal(git('check-ignore', '-q', '.agentkit').status, 0, 'a local one is never added by accident');
+});

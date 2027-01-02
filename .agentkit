@@ -1,2 +1,0 @@
-# The kit's own settings: see "Settings (per project)" in README.md
-PUBLISH=push                 # the other machines get a change once it is on GitHub
