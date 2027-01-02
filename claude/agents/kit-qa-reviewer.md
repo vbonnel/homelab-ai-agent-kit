@@ -21,7 +21,7 @@ Check:
   screens get browser tests on desktop and phone when the project has browser tests; one test for
   each thing that could break in existing features.
 - Tests stay safe: no real data, no outside services, ports from `KIT_PORT_BASE`, as AGENTS.md says.
-- "Try it" steps: each one either becomes an automated test (name it) or stays for the owner (why).
+- "Try it" steps: each one becomes an automated test (name it), or the builder does it in the app before the merge.
 - The project's test checklist page (`docs/src/content/docs/testing.md`), if there is one: which
   steps to add or change.
 
@@ -44,6 +44,7 @@ tests) and CHANGES first, then the real files around the changes. TESTS is for y
 the result with the request and with each acceptance check: does the named proof really prove it? Look for
 edge cases without a test, and for tests that were removed, skipped or weakened. Checks from before that fail on the new code
 (BRIEF names them and the file with their output): is each one in the plan's lines, and did the owner ask for that, in the words quoted there?
+`.kit/try.mjs` (BRIEF names it): does each function do and check what its "Try it" step says?
 Judge by yourself before you read any earlier conclusion the brief points to. Say what you saw and
 where (file and line, or the screenshot), never a guess. Then answer in 20 lines or fewer, only with:
 

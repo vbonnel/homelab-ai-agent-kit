@@ -43,7 +43,8 @@ database and outside services, and use their own ports (KIT_PORT_BASE), per AGEN
 
 ## Try it
 <For the owner, on the real app after the merge, 1-2 minutes. 1-5 steps, each saying what they
-should see. Marked (auto: <test name>) when a test also does it.>
+should see. At the end of a step: (auto: <test name>) when a test does it too, (not tried: <why>) when
+it can't be done before the merge.>
 1. <Open ..., do ..., you should see ...>
 
 ## Acceptance checks

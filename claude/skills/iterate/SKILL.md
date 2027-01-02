@@ -18,7 +18,7 @@ the next step: start there in a resumed session.
 - The owner wants a finished feature improved: go to "Feedback".
 
 ## A pass
-Before pass 1: the feature is complete, docs included, all is saved, `kit test` passes. It says `EARLIER CHECKS CHANGED`:
+Before pass 1: the feature is complete, docs included, all is saved, the app was used (/feature Step 5, 3), `kit test` passes. It says `EARLIER CHECKS CHANGED`:
 `kit test --before` runs them as they were, on the new code. One that fails is something you broke, to repair; or it is right, and gets
 an `OLD` line in `## Review` (the form is printed): what works differently now, with the owner's own words that ask for it. The
 reviewers judge these lines and the owner reads them. A later fix changes the code: both commands again before `kit iterate approve`.
@@ -26,8 +26,8 @@ reviewers judge these lines and the owner reads them. A later fix changes the co
 1. `kit iterate begin 1`. It notes the version to come back to and writes the files for the reviewers:
    `BRIEF:` (the request, the acceptance checks, the last test run) and `CHANGES:`; a long change has its tests
    and docs apart, as `TESTS:` and `DOCS:`. It also prints the form of a finding (point 4), and under `TOUCHES:` what is delicate in this change and what
-   that asks for. The change shows on
-   a screen: take the screenshots now (/feature Step 5, 3), the reviewers get them.
+   that asks for. BRIEF names
+   the pictures of `kit try`.
 2. **Fresh reviewers**, in parallel, each in its own context. Never your own opinion of your own work.
    - Always: the code review of /feature Step 5, and `kit-qa-reviewer` on the result: does it do what the
      owner asked, and is each acceptance check true? At level `low` the code review runs inside your own
@@ -48,7 +48,7 @@ reviewers judge these lines and the owner reads them. A later fix changes the co
    - **minor**: fix it when it is quick and safe, else it is a suggestion.
    - A new idea is never built here: write it down for the handover.
    Wrong ones get one line saying why.
-4. `kit test`; take the screenshots of the screens these fixes changed again, and look at those only; tick each
+4. `kit test`; the app changed: start it again, `kit try`; the pictures of what these fixes changed: look at those only; tick each
    acceptance check with its `proof:`. Never delete, skip or weaken a test to get there. Write `## Review` in the
    spec, **one line per finding, in this form** (the kit reads it and the owner gets it word for word):
    `- P1 | significant | fixed | product, code | The list stayed empty after a search | test "comes back"`

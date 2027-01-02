@@ -655,6 +655,13 @@ cmd_shots() {
 
 # The kit's own screenshot tool, for projects without Playwright: playwright-core and Chromium
 # (with the system libraries it needs) in $KIT_STATE_DIR/shots. Projects are not changed.
+cmd_try() { # the plan's "Try it" steps, done in the app of this work copy
+  in_workcopy || die "Run this inside a work copy."
+  command -v node >/dev/null || die "node is needed for kit try."
+  local root; root="$(here_root)"; cd "$root" || exit 1
+  mkdir -p .kit; exclude_add ".kit/"
+  KIT_STATE_DIR="$KIT_STATE_DIR" node "$KIT_DIR/lib/try.mjs" "$root" "$(files_version)" "$(port_base "$root")" "$@"
+}
 shots_setup() {
   local dir="$KIT_STATE_DIR/shots"
   command -v npm >/dev/null || die "npm is needed (run install.sh again)."
@@ -1037,6 +1044,8 @@ Used by Claude / Codex during /feature, /consult and /init-project:
   kit shots [--check] [--phone|--desktop] [--name n] [--full] <address>...
                                 desktop and phone screenshots into .kit/shots/ (--check: a smoke test for
                                 scripts/test.sh; kit shots setup: install the tool)
+  kit try [<address>]           the plan's "Try it" steps, done in this work copy's app on a computer and a phone, a picture
+                                after each (without an address: makes .kit/try.mjs, the steps to fill in)
   kit review [<name>]           the review page (summary, try it, screenshots, review, changes), kept after the merge
   kit save "msg" [--main]       save (commit) - refuses secrets and huge files
   kit test                      run scripts/test.sh, keep output in .kit/
@@ -1068,6 +1077,7 @@ case "$sub" in
   ports) cmd_ports "$@";;
   review) cmd_review "$@";;
   shots) cmd_shots "$@";;
+  try) cmd_try "$@";;
   save) cmd_save "$@";;
   test) cmd_test "$@";;
   diff) cmd_diff "$@";;

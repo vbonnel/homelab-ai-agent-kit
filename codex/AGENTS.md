@@ -52,7 +52,7 @@ is used as the primary coding and orchestrating agent in this container.
     `code-review` skill) = asked for bugs in CHANGES. No sub-agents here: `codex exec --sandbox read-only "<the same instructions>"` for each.
   - a review that can't be made is never named: `kit iterate block "no fresh reviewer could run here"`.
   - EnterWorktree / ExitWorktree = work in the folder `kit start` printed / in the project's folder.
-  - no phone alert: leave it out. Screenshots with `kit shots` when AGENTS.md says how to preview a work copy.
+  - no phone alert: leave it out. `kit try` starts a browser: run it outside the sandbox. Not possible: `(not tried: <why>)` at the steps.
 - **Undo, put back**: only when the owner asks ("undo the last feature", "put it back"). Follow "Undo" in
   `/opt/agent-kit/claude/skills/feature/SKILL.md`: `kit undo <name>` or `kit redo <name>`, never a bare `git revert`;
   look at the live app; `kit iterate handover <name> --live ...`. Say "undone" only after you saw that the live app is the

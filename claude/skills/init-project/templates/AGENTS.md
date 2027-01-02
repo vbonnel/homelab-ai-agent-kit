@@ -24,7 +24,7 @@ Ports: tests and anything they start use the work copy's own ports (`KIT_PORT_BA
 Review rules: `REVIEW.md` (read by the code review before each merge).
 
 ## How to preview a work copy
-<How to start the app from a work copy for screenshots (`kit shots`), without the real data, on a
+<How to start the app from a work copy, to use it before a merge (`kit try`, `kit shots`), without the real data, on a
 port of the work copy's preview range (`kit ports`), and which pages to look at. e.g.
 "`PORT=<preview port> APP_DATA_DIR=.kit/preview-data npm start &`, pages `/` and `/settings`;
 stop it after". Or "nothing to preview (no screens)".>
