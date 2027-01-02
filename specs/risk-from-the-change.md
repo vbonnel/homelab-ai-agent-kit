@@ -1,6 +1,6 @@
 # The changed files say how risky a change is, not only the plan
 
-Status: building
+Status: merging
 Plan approved: by the agent, 2027-01-01
 Size: normal
 Database change: no
@@ -28,9 +28,10 @@ owner reads about them first.
   and in the files `AGENTS.md` lists. Tests and docs don't count. Tried on 465 merged features of real projects:
   6 were named, all 6 changed stored data, and no other feature did so by a migration or SQL.
 - The `AGENTS.md` that counts is the one of the real project, so a change can't take a file off the list for itself.
-- "Yes" is the owner's words with the date, or a rule of `AGENTS.md` quoted word for word. The kit can't know whether the
-  owner really said it: the result shows these words to them, above everything else.
-- A change of logins needs the security review. The skill said so already; now the kit keeps to it.
+- "Yes" is the owner's words in quotes with the date, or a rule of `AGENTS.md` quoted word for word that allows it. The kit
+  can't know whether the owner really said it: the result shows these words to them, above everything else.
+- A change of logins needs the security review, also when a later fix brings it. The skill said so already; now the kit keeps to it.
+- The packages of the kit's own docs website (astro, sharp, pele...) are no new packages.
 
 ## Changes
 - `lib/change.mjs` (new): what a change touches, read from its files and lines.
@@ -48,17 +49,33 @@ In a project, after the kit is published: nothing to do. The next feature that c
 next one that changes a login page says so above its summary.
 
 ## Acceptance checks
-- [ ] A migration with a plan that says "no" is not approved; with the owner's words and the date it is.
-- [ ] The files of `Data files:` count, and a change can't take them off the list.
-- [ ] A new package needs the owner's yes, another version does not.
-- [ ] Logins, the live step, packages, permissions of the agent and rules are said first; an ordinary change says nothing.
-- [ ] An undo doesn't believe a plan that says no change of data when a migration was merged.
-- [ ] `scripts/test.sh` passes
+- [x] A migration with a plan that says "no" is not approved; with the owner's words and the date it is.
+  proof: test "stored data changes: the word of the plan is not enough, the owner says yes before the merge"
+- [x] The files of `Data files:` count, and a change can't take them off the list.
+  proof: tests "AGENTS.md names what else changes the stored data of a project", "a change can't take a file off the list for itself"
+- [x] A new package needs the owner's yes, another version does not.
+  proof: test "a new package needs the owner; another version of a known one is only said"
+- [x] Logins, the live step, packages, permissions of the agent and rules are said first; an ordinary change says nothing.
+  proof: tests "said at the start of the review, to the reviewers, and first after the merge", "a change that touches none of it says nothing about it"
+- [x] An undo doesn't believe a plan that says no change of data when a migration was merged.
+  proof: test "an undo doesn't believe a plan that says no change of data when the files say otherwise"
+- [x] `scripts/test.sh` passes. proof: kit test, 277 tests, 0 failed
 
 ## Team check
 None: the plan was agreed with the owner in a conversation.
 
 ## Review
+- P1 | significant | fixed | code, qa | A feature could take its own file off the list of data files; the result and the undo then said nothing about the data | test "a change can't take a file off the list for itself"
+- P1 | significant | fixed | code, qa | In the list of data files, what came after a remark or the word "and" was not read, so a change there needed no OK | test "AGENTS.md names what else changes the stored data of a project"
+- P1 | significant | fixed | code, qa | A rule that says "never without the owner's OK" was accepted as the owner's permission | test "a rule that keeps something for the owner is no permission"
+- P1 | significant | fixed | code | A table deleted with "drop table" in small letters was not seen | test "stored data is seen in the files and in the lines"
+- P1 | significant | fixed | code, qa | Logins changed by a later fix got no security review | test "logins that change after the security review get another one"
+- P1 | minor | fixed | qa | A button called "Create view selection" looked like a change of the database: a needless question | test "stored data is seen in the files and in the lines"
+- P1 | minor | fixed | qa | A permission without the owner's words ("waiting for the owner since ...") was accepted | test "stored data changes: the word of the plan is not enough"
+- P1 | minor | fixed | code | A rule below a smaller heading could be taken out without a word | test "a rule below a smaller heading is a rule too"
+- P1 | minor | fixed | qa | Packages listed by their address, in a requirements folder or next to the browser tests were not seen | test "packages are seen wherever they are listed"
+- P1 | minor | fixed | agent | The example in the plan template, left as it is, counted as the owner's yes | test "stored data changes: the word of the plan is not enough"
+- P1 | minor | left | qa | A test file named test_x.py outside a tests folder counts as the app's own code when it has SQL | rare, and it only costs one question
 
 ## Undo
 `kit undo risk-from-the-change`. No data. A plan written meanwhile keeps its `Permission:` line, which the older kit reads too.
