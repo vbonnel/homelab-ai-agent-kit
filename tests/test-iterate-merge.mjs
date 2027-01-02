@@ -207,6 +207,8 @@ test('published by a push: "to publish" until GitHub has it, then live by itself
   assert.equal(p.feature('search').state, 'to-publish');
   p.git('update-ref', 'refs/remotes/origin/main', 'main'); // what a push does here
   assert.deepEqual([p.feature('search').state, p.feature('search').byOwner], ['live', undefined]);
+  p.must(['iterate', 'handover', 'search', '--live', 'to-publish', 'pushed, the owner restarts it']);
+  assert.deepEqual([p.feature('search').state, p.feature('search').byOwner], ['to-publish', true], 'said after the push: something else is left to the owner');
 });
 
 test('a separate publication: merged at once, "to publish" until it is published', () => {
