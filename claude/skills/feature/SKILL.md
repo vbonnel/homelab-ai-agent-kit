@@ -213,20 +213,19 @@ check below runs, what to do with the findings, and when to stop. Each review ru
    (`Internet-facing: yes`: with `model: opus`). What someone could really do with it is
    significant. (Not the built-in `security-review` skill: it needs a copy of the project
    on GitHub to compare with, and an agent with every tool costs several times more.)
-3. **Screens**: when the change shows on a screen (or a printout / PDF) and
-   AGENTS.md has "How to preview a work copy":
-   - `kit ports`; start the preview as AGENTS.md says, on a port of the preview
-     range, with the work copy's safe settings (never the real data), in the
-     background.
-   - `kit shots http://127.0.0.1:<port>/<page> ...` (desktop and phone; `--name`
-     for a clear name, `--full` for a long page). Exit 3 (no Playwright): run
-     `kit shots setup` once (it asks the owner: when they can't answer, go on without), then again.
+3. **Use the app**, before the reviewers look: do the "Try it" steps in it, as the owner will.
+   - `kit try` makes `.kit/try.mjs` from the plan, one function a step: fill in what they do and see, and one
+     thing they may do differently.
+   - Start the preview as AGENTS.md says ("How to preview a work copy"), on the port `kit try` names, with the
+     work copy's safe settings (never the real data), in the background. `kit try http://127.0.0.1:<port>/`
+     does the steps on a computer and a phone. Exit 3 (no Playwright): run `kit shots setup` once
+     (it asks the owner: when they can't answer, go on without), then again.
    - Look at every picture once with the Read tool (they stay in the conversation; after a fix, only at
-     the new ones): the change is there; nothing cut,
-     overlapping or unreadable; the phone layout works; colours and fonts follow
-     the project. Fix and take them again until they look right.
-   - Stop the preview. No preview instructions: skip the screenshots and say so
-     in the handover.
+     the new ones): the change is there; nothing cut, overlapping or unreadable; the phone layout works;
+     colours and fonts follow the project. Fix, start it again, `kit try` again.
+     A page the steps don't show: `kit shots <address>`.
+   - Stop the preview. A step that can't be done here (no preview, only on the live machine):
+     `(not tried: <why>)` at that step in the plan. The owner reads it.
 4. **Evidence**: tick each acceptance check in the spec only with its proof next
    to it, `proof: ...`: the test's name, a command and its result, or a screenshot's file
    (superpowers:verification-before-completion when installed). No proof, no
@@ -290,8 +289,8 @@ check below runs, what to do with the findings, and when to stop. Each review ru
    and nothing before them, except what the kit printed under `LOOK AT THIS FIRST`: one line for each, what
    changed there and why:
    1. **Decisions I need to make**: normally "None". Blocked: what is missing and why.
-   2. **How to try it**: 1-2 minutes of steps, a link that works, what they should see. Say when it
-      is a preview and not the live app.
+   2. **How to try it**: 1-2 minutes of steps, a link that works, what they should see; first what
+      nobody has tried yet (the kit prints it). Say when it is a preview and not the live app.
    3. **What was built**: what they will notice, and each `Works differently than before` the kit printed; merged and live, or "Merged, to publish"; how to undo it
       ("say: undo the last feature", and the data to recover, if any).
    4. **What each pass improved**: always, from what `kit iterate handover` printed (blocked:

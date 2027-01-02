@@ -44,7 +44,7 @@ Principles:
    security review before each merge.
 9. Does the app have screens (a web page, a printout)? How could it be started
    from a work copy with throwaway data on another port? This is "How to preview
-   a work copy" (screenshots before each merge).
+   a work copy" (the agent uses the app before each merge).
 
 New, empty folder: skip what doesn't apply; use the owner's description for
 the planned stack.

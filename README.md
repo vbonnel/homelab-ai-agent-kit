@@ -221,11 +221,15 @@ each container. Work that was open at that moment goes on with the older steps.
   the project's `REVIEW.md`. The read-only `kit-security-reviewer` runs too when `AGENTS.md` says
   `Internet-facing: yes` (then on Opus) or the change touches logins, uploads or user input. (Claude Code's own
   `/security-review` needs a copy of the project on GitHub to compare with, which many projects don't have.)
-- **Screenshots.** When the change shows on a screen and `AGENTS.md` says how to preview a work copy,
-  the agent starts it with throwaway data and runs `kit shots` (desktop 1440x900, phone 390x844), then
-  looks at the pictures. `kit shots` uses the project's own Playwright, or the kit's copy installed once
-  per container by `kit shots setup` (in `~/.local/state/agent-kit/shots`; projects are not changed).
-  It waits up to 30 s for the app to answer.
+- **The agent uses the app before you do.** It starts the work copy with throwaway data, as `AGENTS.md` says,
+  and does the plan's "Try it" steps in it with `kit try`: a real browser, on a computer (1440x900) and a phone
+  (390x844), with a picture after each step that it looks at. No review and no merge without, and again when the
+  app changed since. A step that a test does, or that can't be tried before the merge, says so in the plan; the
+  result tells you what was used and what nobody has tried yet. `kit try` only opens the app of its own work
+  copy: the rest of the home network is cut off and the internet is only read, so a live app can't be touched.
+  `kit shots` takes pictures of other pages. Both use the project's own Playwright, or the kit's copy installed
+  once per container by `kit shots setup` (in `~/.local/state/agent-kit/shots`; projects are not changed), and
+  wait up to 30 s for the app to answer.
 - **Browser check in the tests.** `kit shots --check` turns the same tool into a smoke test:
   `scripts/test.sh` starts the app on its own port and fails when a main page shows an error, a
   script or console error, a failed request, or is wider than a phone (pictures in `.kit/smoke/`).
@@ -327,6 +331,7 @@ or maths in labels show as plain text.
 | `kit homelab-docs` | the session `/feature` tells when a change alters the homelab, or `none` (see `HOMELAB_DOCS_SESSION`) |
 | `kit published` | notes the current version as live: last line of your own deploy script, with `PUBLISH=manual` |
 | `kit ports` | the work copy's own ports (`KIT_PORT_BASE`) |
+| `kit try [<address>]` | the plan's "Try it" steps, done in the app of this work copy, on a computer and a phone, a picture after each; without an address: the steps as a file to fill in (`.kit/try.mjs`) |
 | `kit shots <address>` | desktop and phone screenshots into `.kit/shots/` |
 | `kit shots --check <address>...` | the same pictures as a smoke test (for `scripts/test.sh`): fails on an HTTP error, a script or console error, a failed request or a page wider than a phone |
 | `kit shots setup` | installs the kit's screenshot tool (playwright-core and Chromium) once per container |
@@ -367,7 +372,7 @@ codex/AGENTS.md             global rules for Codex (linked into ~/.codex/AGENTS.
 codex/agent-kit.rules       lets Codex run `kit merge`, `kit undo` and `kit redo` without a question (copied to ~/.codex/rules/)
 templates/docs/             the standard docs website (Starlight, diagrams drawn by pele, diagram and picture zoom, SVG and code copy, version pill, page actions, Export button, Edit button, picture checks)
 lib/                        helpers (consult.mjs, docs web server and its page saving, docs upgrade, settings merge,
-                            review-page.mjs for kit review, iterate.mjs, pass-report.mjs and tokens.mjs for kit iterate, features.mjs for kit features, shots.mjs for kit shots,
+                            review-page.mjs for kit review, iterate.mjs, pass-report.mjs and tokens.mjs for kit iterate, features.mjs for kit features, shots.mjs for kit shots, try.mjs for kit try,
                             illustration-check.mjs for kit docs illustrations check)
 ```
 
