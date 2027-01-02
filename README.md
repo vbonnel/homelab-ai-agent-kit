@@ -172,6 +172,12 @@ skill `iterate` says what to do. `kit iterate help` lists its commands.
 - **What still needs you.** What `AGENTS.md` or the kit's rules keep for you: a change to a real database, a new
   package, a push, a deployment, a password. The agent asks for that one thing and the work shows as **Blocked**
   (`kit iterate block`). To merge something it refuses, say so: `kit merge-anyway <name>` asks you first.
+  For stored data and new packages the kit doesn't rely on the plan: it reads the changed files (migrations, SQL
+  that changes a table, `package.json`, `requirements.txt`, and what the line `Data files:` of `AGENTS.md` names), and refuses
+  to approve until the plan has your words with their date, or the rule of `AGENTS.md` that allows it.
+- **Look at this first.** When a change touches stored data, logins, the way the app goes live, packages, what the
+  agent may do without asking, or a rule of the project, the result says so above everything else. It is merged
+  all the same. The reviewers get the same list, and a change of logins always gets the security review.
 - **Feedback.** Answer in the conversation with what to improve. `kit start --feedback <name>` makes `<name>-2`,
   linked to the feature and its idea; it gets one focused pass and is merged the same way. What you change
   before the merge gets one focused pass too (`kit iterate answered`).

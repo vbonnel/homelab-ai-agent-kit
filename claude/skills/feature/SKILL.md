@@ -108,8 +108,9 @@ little time and often works from a phone: short plain messages, no git jargon.
    AGENTS.md). "Try it" = 1-5 steps the owner can do on the real app in 1-2
    minutes after the merge, each saying what they should see. "Undo" = the way back, with
    the data that would need its own recovery: no safe way back means a different plan, or blocked.
-   A change to a real database: what AGENTS.md says about the owner's OK applies now, before
-   the merge can apply it; the answer goes in the `Permission:` line.
+   A change to a real database, or a new package: the owner's OK is needed now, before the merge can
+   apply it; their words and the date go in the `Permission:` line. `kit iterate` reads from the changed
+   files whether there is one, and refuses without it.
 4. **Team check** (normal size only): run the three reviewers **in parallel**
    (one message, three Agent tool calls) with `subagent_type`
    `kit-product-reviewer`, `kit-architect-reviewer` and `kit-qa-reviewer`.
@@ -206,7 +207,7 @@ check below runs, what to do with the findings, and when to stop. Each review ru
    - An **Important** finding that is real is significant. Follow-ups worth doing later go to
      `specs/backlog.md`.
 2. **Security**: when AGENTS.md says `Internet-facing: yes`, or the change touches
-   logins, permissions, uploads, or user input that reaches a database, a shell
+   logins or permissions (`TOUCHES:` says so), uploads, or user input that reaches a database, a shell
    or a page, also start a `kit-security-reviewer` agent with BRIEF and CHANGES
    (`Internet-facing: yes`: with `model: opus`). What someone could really do with it is
    significant. (Not the built-in `security-review` skill: it needs a copy of the project
@@ -285,7 +286,8 @@ check below runs, what to do with the findings, and when to stop. Each review ru
      - No such row, no tool, or the sending is refused: give the owner the message in a code
        block, to paste in that session. Don't try again.
 6. **Hand over**: alert the phone, then one message in plain words, with these five parts in this order
-   and nothing before them:
+   and nothing before them, except what the kit printed under `LOOK AT THIS FIRST`: one line for each, what
+   changed there and why:
    1. **Decisions I need to make**: normally "None". Blocked: what is missing and why.
    2. **How to try it**: 1-2 minutes of steps, a link that works, what they should see. Say when it
       is a preview and not the live app.

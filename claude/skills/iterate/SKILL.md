@@ -22,7 +22,8 @@ Before pass 1: the feature is complete, docs included, all is saved, `kit test` 
 
 1. `kit iterate begin 1`. It notes the version to come back to and writes the files for the reviewers:
    `BRIEF:` (the request, the acceptance checks, the last test run) and `CHANGES:`; a long change has its tests
-   and docs apart, as `TESTS:` and `DOCS:`. It also prints the form of a finding (point 4). The change shows on
+   and docs apart, as `TESTS:` and `DOCS:`. It also prints the form of a finding (point 4), and under `TOUCHES:` what is delicate in this change and what
+   that asks for. The change shows on
    a screen: take the screenshots now (/feature Step 5, 3), the reviewers get them.
 2. **Fresh reviewers**, in parallel, each in its own context. Never your own opinion of your own work.
    - Always: the code review of /feature Step 5, and `kit-qa-reviewer` on the result: does it do what the
