@@ -1,6 +1,6 @@
 # Undo puts the live app back too, not only the code
 
-Status: approved
+Status: building
 Idea: H-8
 Plan approved: by the agent, 2027-01-01
 Size: normal

@@ -57,6 +57,7 @@ little time and often works from a phone: short plain messages, no git jargon.
    "Feedback", instead of the steps below.
 2. If the request is `continue` (or empty):
    - `merged, not handed over yet`: an earlier session was cut there. Finish it: Step 6, from point 4;
+   - `the live app was not looked at yet`: an undo was cut there. Finish it: "Undo", from point 4;
    - no work copy: say there is nothing to continue and ask what they want;
    - one: use it; several: ask which one (AskUserQuestion).
    - Enter it with EnterWorktree (`path` from kit status), read
@@ -302,8 +303,30 @@ check below runs, what to do with the findings, and when to stop. Each review ru
    session (/clear)."
    An answer that asks for a change: the iterate skill, "Feedback".
 
-## Undo (when the owner asks)
-Find the merge with `git log --merges --oneline -n 5` in the real project,
-say which one in one line, then run `git revert -m 1 <hash>` (asks
-permission) and `kit docs build`. When that change's spec has a homelab docs message, send one
-more, the way Step 6 says: `Homelab docs update. Undone on <date>: <the facts that are true again>`.
+## Undo, and put back (only when the owner asks)
+Code and live app go back together, and **"undone" is said only after you looked at the live app**. Never a
+bare `git revert`: it leaves the live app as it was.
+1. Which one: `kit undo` without a name says it, and changes nothing. Tell the owner in one line. "The last feature"
+   is the whole feature: improved since (`<name>-2`, ...), its rounds go out one by one, newest first, each with
+   points 3 to 5. "The last change" is the newest round only.
+2. Read `scripts/after-merge.sh` (when there is one) and "Undo" in `specs/<name>.md`. The undo runs that
+   script again. It must not touch the owner's data, whatever the plan says: when it does, or may do so, use `--code-only`.
+3. `kit undo <name>`, from the real project (`timeout` 3600000). To put a feature back: `kit redo <name>`, same steps.
+   - Exit 15 (the feature changed data, nothing was done yet): the script changes no data: again with
+     `--script-safe`; it does, or you are not sure: `--code-only`.
+   - Exit 13 (not live): the code is changed, the live app is not. Look at the app and the error. A cause you may
+     fix (AGENTS.md): fix it, then the same command again, it runs only the live step. Else go on with `failed`.
+   - Exit 3 (overlap with later work), 5 (git refused), 7 (unsaved changes), 11 (a merge is running): nothing was changed. Say why, and
+     what would make it possible.
+   - No live step, or `--code-only`: restart the app as AGENTS.md says when that is yours to do. The owner's: `to-publish`.
+4. **Look at the live app**, as in Step 6, point 4: the feature is gone (or back), and the app works. Only by looking.
+   Then `kit iterate handover <name> --live <ok|failed|to-publish|none> "<what you saw>"`. Published by a separate
+   step (`PUBLISH=`): `to-publish`; the push or the deployment is the owner's. Look again after it, then `ok`.
+5. Tell the owner, in this order:
+   - `ok`: "Undone: the earlier version is live again", and what you saw. Else never "undone": "It is out of the code, but the
+     live app still has it", why, and the one thing that is needed.
+   - What stays changed in their data (`STAYS CHANGED`). Nothing of it is put back by the undo; recovering it is a change to
+     a real database, so their decision. No word about data in the plan: look at the feature's changes and say what you found.
+   - How to turn it around: "say: put it back".
+6. The feature's spec has a homelab docs message (`git show <its merge>:specs/<name>.md`): after an `ok`, not before, send one more, the way Step 6 says:
+   `Homelab docs update. Undone on <date>: <the facts that are true again>` (put back: `Live again on <date>: <the facts>`).

@@ -104,6 +104,36 @@ test('put back: the feature is live again, said the same way, also when that fai
   assert.notEqual(p.state(), 'undone', 'the look at the first undo is not a look at this one');
 });
 
+test('a look that finds a problem after a script that worked: the live step runs again', () => {
+  const p = project();
+  p.merge(); p.look('ok');
+  p.must(['undo', 'search']); p.look('failed', 'the box is still there');
+  assert.equal(p.feature('search').waitingFor, 'blocked');
+  // A failed undo is not a feature that is in
+  assert.doesNotMatch(p.kit(['merge', 'search']).all, /ALREADY MERGED/);
+  p.no(['start', '--feedback', 'search'], undefined, /is not merged/);
+  assert.match(p.must(['iterate', 'stats']), /search: 0 round\(s\), undo to finish/);
+  const [runs, head] = [p.runs(), p.head()];
+  p.must(['undo', 'search']);
+  assert.deepEqual([p.runs(), p.head()], [runs + 1, head]);
+});
+
+test('a feature that was improved: newest first, back oldest first, and what is still in is said', () => {
+  const p = project();
+  p.merge('search', 'one\n'); p.look('ok');
+  p.must(['start', '--feedback', 'search']);
+  p.spec('search-2'); p.change('search-2', 'app.txt', 'two\n'); p.must(['merge-anyway', 'search-2']); p.look('ok', 'seen', 'search-2');
+  p.no(['undo', 'search'], undefined, /First: kit undo search-2/);
+  p.no(['undo'], undefined, /last feature: kit undo search-2[^\n]*then: kit undo search\)/);
+  assert.match(p.must(['undo', 'search-2']), /STILL IN: search\b/);
+  assert.equal(p.live(), 'one\n');
+  assert.doesNotMatch(p.must(['undo', 'search']), /STILL IN/);
+  assert.equal(p.live(), 'hello\n');
+  p.no(['redo', 'search-2'], undefined, /First: kit redo search\n/);
+  p.must(['redo', 'search']); p.must(['redo', 'search-2']);
+  assert.equal(p.live(), 'two\n');
+});
+
 // ------------------------------------------------------------------ other ways to go live ---
 
 test('published by a separate step: not undone before it, and the kit neither pushes nor deploys', () => {
@@ -117,7 +147,8 @@ test('published by a separate step: not undone before it, and the kit neither pu
   assert.match(p.look('to-publish'), /NOT UNDONE LIVE YET: search/);
   assert.doesNotMatch(p.list(), finished);
   p.must(['published']);
-  assert.deepEqual([p.state(), p.feature('search').unchecked], ['undone', true], 'the step is done since');
+  assert.deepEqual([p.state(), p.feature('search').unchecked], ['to-publish', true], 'the step is done since, and nobody looked yet');
+  assert.doesNotMatch(p.list(), finished);
   p.look('ok');
   assert.deepEqual([p.state(), p.feature('search').unchecked], ['undone', undefined]);
 });
@@ -129,7 +160,12 @@ test('published by a push: the undo waits for the push of the owner', () => {
   p.must(['undo', 'search']);
   assert.deepEqual([p.state(), p.feature('search').undone], ['to-publish', true]);
   p.git('update-ref', 'refs/remotes/origin/main', 'main');
+  assert.notEqual(p.state(), 'undone', 'nobody looked yet');
+  p.look('ok');
   assert.equal(p.state(), 'undone');
+  // Never pushed: the live app never had it
+  p.merge('other'); p.must(['undo', 'other']);
+  assert.equal(p.state('other'), 'undone');
 });
 
 test('no after-merge.sh: said, and the restart of the owner keeps it from being undone', () => {
@@ -171,8 +207,10 @@ test('the feature that brought after-merge.sh itself: nothing puts the earlier a
   p.change('search', 'app.txt', 'new\n');
   p.must(['merge-anyway', 'search']);
   assert.equal(p.live(), 'new\n');
-  assert.match(p.must(['undo', 'search']), /no scripts\/after-merge\.sh/);
-  assert.notEqual(p.state(), 'undone');
+  const r = p.no(['undo', 'search'], undefined, /NOT LIVE: scripts\/after-merge\.sh came with the feature/);
+  assert.equal(r.status, 13);
+  assert.equal(p.feature('search').waitingFor, 'blocked');
+  p.no(['iterate', 'handover', 'search', '--live', 'none'], undefined, /after-merge\.sh/);
 });
 
 // ------------------------------------------------------------------------------ the data ---
@@ -218,14 +256,17 @@ test('what can\'t be undone changes nothing: overlap, unsaved edits, wrong or mi
   same(['undo'], /last feature[^\n]*other/i);
   same(['undo', 'nothing'], /nothing/);
   same(['undo', 'other', '--force'], /--force/);
-  same(['undo', '../other'], /other/);
+  same(['undo', '../other'], /Not the name/);
   writeFileSync(join(p.P, 'app.txt'), 'edited by the owner\n');
   same(['undo', 'other'], /app\.txt/, 7);
   p.git('checkout', '--', 'app.txt');
   p.must(['start', 'next']);
   p.no(['undo', 'other'], 'next', /real project/);
-  // newest first: both can go
-  p.must(['undo', 'other']); p.must(['undo', 'search']);
+  // put back over later work: the same
+  p.must(['undo', 'other']); p.onMain('app.txt', 'three\n');
+  same(['redo', 'other'], /OVERLAP[\s\S]*app\.txt/, 3);
+  p.onMain('app.txt', 'one\n');
+  p.must(['undo', 'search']);
   assert.equal(p.live(), 'hello\n');
 });
 
@@ -265,17 +306,17 @@ test('a feature without a record, and one whose name is open again', () => {
   assert.equal(p.state(), 'undone');
 });
 
-test('the evidence page and the numbers follow: no "live" on the page of a feature that is gone', () => {
+test('the evidence page and the numbers follow', () => {
   const p = project();
   p.approved('search'); p.must(['merge', 'search']); p.look('ok', 'the box is there');
   p.must(['undo', 'search']);
   const page = () => readFileSync(join(p.P, '.kit/runs/search/review/index.html'), 'utf8');
   p.look('ok', 'the box is gone');
-  assert.match(page(), /the box is gone/);
-  assert.doesNotMatch(page(), /the box is there/);
+  assert.match(page(), /Taken out after this result[\s\S]*the box is gone[\s\S]*<h2>Result<\/h2>[\s\S]*the box is there/, 'the newest first, the result of the merge stays');
   assert.equal(JSON.parse(p.must(['iterate', 'stats', '--json'])).after.withoutRevision, 0);
   p.must(['redo', 'search']); p.look('ok', 'the box is back');
-  assert.match(page(), /the box is back/);
+  assert.match(page(), /Put back after this result[\s\S]*the box is back/);
+  assert.doesNotMatch(page(), /the box is gone/);
 });
 
 // -------------------------------------------------------------------------- Claude and Codex ---

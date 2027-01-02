@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
-# Run by `kit merge` in the real project after a feature is merged: put the change live.
+# Run by `kit merge` in the real project after a feature is merged: put the change live. `kit undo` and `kit redo`
+# run it too, to put the earlier version live again: whatever is saved in the project now goes live.
+# Never a step that changes real data here (a migration, an import, a clean-up): an undo would run it again.
+# End with an error (exit 1) when the app does not answer: then nobody says that it is live.
 # Keep only what this project needs; delete the parts that don't apply.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"

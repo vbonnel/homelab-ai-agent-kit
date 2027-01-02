@@ -60,7 +60,7 @@ result, or a screenshot file): "- [x] running X with Y gives Z. proof: test 'x w
 - P1 | significant or minor | fixed, left or wrong | who found it | what was wrong, in the owner's words | the proof (left or wrong: why)>
 
 ## Undo
-<The way back: `git revert -m 1 <merge>`, and what else: data to recover, a service to restart.>
+<The way back: `kit undo <name>`, and what else: data that stays changed and how to recover it, a service to restart.>
 
 ## Handover
 <Before the merge. The five parts for the owner: Decisions I need to make / How to try it / What was

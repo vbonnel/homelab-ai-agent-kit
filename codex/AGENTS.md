@@ -53,6 +53,10 @@ is used as the primary coding and orchestrating agent in this container.
   - a review that can't be made is never named: `kit iterate block "no fresh reviewer could run here"`.
   - EnterWorktree / ExitWorktree = work in the folder `kit start` printed / in the project's folder.
   - no phone alert: leave it out. Screenshots with `kit shots` when AGENTS.md says how to preview a work copy.
+- **Undo, put back**: only when the owner asks ("undo the last feature", "put it back"). Follow "Undo" in
+  `/opt/agent-kit/claude/skills/feature/SKILL.md`: `kit undo <name>` or `kit redo <name>`, never a bare `git revert`;
+  look at the live app; `kit iterate handover <name> --live ...`. Say "undone" only after you saw that the live app is the
+  earlier version, and say what stays changed in their data.
 - Never `kit merge-anyway`, unless the owner says to merge a refused version as it is.
 - The owner answers a finished feature with something to improve: "Feedback" in that iterate file. Only
   the owner says that a feature is done.

@@ -337,7 +337,7 @@ iterate() {
 cmd_iterate() {
   need_repo
   # What the other kit commands note is theirs alone: by hand, it would approve a version or give passes back
-  case "${1:-}" in gate|started|note|merged|feedback|pending) die "'kit iterate $1' is for kit itself. See: kit iterate help" ;; esac
+  case "${1:-}" in gate|started|note|merged|feedback|pending|turning|note-turn|turned) die "'kit iterate $1' is for kit itself. See: kit iterate help" ;; esac
   iterate "$@" || exit $?
   [ "${1:-}" = handover ] && [ -f "$(main_root)/.kit/runs/$2/review/index.html" ] && say "EVIDENCE: $(review_url "$(main_root)" "$2")"
   return 0
@@ -347,13 +347,39 @@ already_merged() { # $1=name: a session that resumes after the merge must not fa
   local version; version="$(iterate merged "$1")"
   [ -n "$version" ] || return 1
   say "ALREADY MERGED: '$1' is in the real project (version $version). Nothing to merge."
-  say "UNDO: ask Claude \"undo the last feature\" (it will run: git revert -m 1 $version)"
+  say "UNDO: ask Claude \"undo the last feature\" (it will run: kit undo $1, a git revert -m 1 $version that puts the live app back too)"
   iterate status "$1" | sed -n 's/^Next: /NEXT: /p'
 }
 
 # Without the agent's approval, when the owner says so. A command of its own, so that the permission
 # rules of Claude and Codex can ask for this one and not for `kit merge`.
 cmd_merge_anyway() { MERGE_ANYWAY=1; cmd_merge "$@"; }
+
+# One merge, undo or put-back at a time per project. Descriptor 9 holds the lock until this command ends; what we
+# start gets `9>&-`, so a program left running (a restarted app) never keeps it. Returns 1 when it had to wait.
+project_lock() { # $1=what to say when the other one does not end
+  local lock; lock="$(git rev-parse --path-format=absolute --git-common-dir)/kit-merge.lock"
+  exec 9>"$lock" || die "Cannot write $lock."
+  flock -n 9 && return 0
+  say "Another feature of this project is being merged. Waiting for it to finish..."
+  flock -w "${KIT_MERGE_WAIT:-1800}" 9 || die "The other merge is still running. $1: try again when it is done." 11
+  return 1
+}
+
+# What is saved in the real project goes live: its docs website, and the app with scripts/after-merge.sh.
+# Sets LIVE_STEP: the script's exit code, `none` without one, `skipped` when it must not run.
+go_live() { # $1=real project [--code-only]
+  load_project_conf "$1"
+  if [ -f "$1/$DOCS_DIR/package.json" ]; then
+    ( cd "$1" && cmd_docs_build ) >/dev/null 2>&1 9>&- && ok "Docs website updated" || warn "Docs website could not be rebuilt (the old version stays online). Run: kit docs build"
+  fi
+  LIVE_STEP=none
+  [ -x "$1/scripts/after-merge.sh" ] || return 0
+  if [ "${2:-}" = "--code-only" ]; then LIVE_STEP=skipped; return 0; fi
+  say "    Running scripts/after-merge.sh ..."
+  LIVE_STEP=0
+  ( cd "$1" && ./scripts/after-merge.sh ) 9>&- || LIVE_STEP=$?
+}
 
 MERGE_ANYWAY=0   # never taken from the environment
 cmd_merge() {
@@ -366,13 +392,7 @@ cmd_merge() {
   branch="$(git -C "$wt" symbolic-ref --short -q HEAD)" || die "Work copy is not on a branch."
   target="$(cat "$wt/.kit/target-branch" 2>/dev/null || git -C "$main" symbolic-ref --short HEAD)"
 
-  # One merge at a time per project. Descriptor 9 holds the lock until this command ends; what we
-  # start gets `9>&-`, so a program left running (a restarted app) never keeps it.
-  local lock; lock="$(git rev-parse --path-format=absolute --git-common-dir)/kit-merge.lock"
-  exec 9>"$lock" || die "Cannot write $lock."
-  if ! flock -n 9; then
-    say "Another feature of this project is being merged. Waiting for it to finish..."
-    flock -w "${KIT_MERGE_WAIT:-1800}" 9 || die "The other merge is still running. Nothing was merged: try again when it is done." 11
+  if ! project_lock "Nothing was merged"; then
     [ -d "$wt" ] || { already_merged "$name" && return 0; die "The work copy '$name' is gone: it was thrown away meanwhile. See: kit status"; }
   fi
   [ "$(git -C "$main" symbolic-ref --short -q HEAD)" = "$target" ] || die "The real project is not on branch '$target' anymore. Ask Claude to check." 8
@@ -384,7 +404,7 @@ cmd_merge() {
   if [ -n "$merged" ]; then
     local undone; undone="$(git -C "$main" log -n1 --format=%H --grep="^This reverts commit $merged" "$target")"
     [ -z "$undone" ] || [ -n "$(git -C "$main" log -n1 --format=%H --grep="^This reverts commit $undone" "$target")" ] \
-      || die "'$name' was merged, then undone. To have it back: git revert $undone. Nothing was changed." 5
+      || die "'$name' was merged, then undone. To have it back: kit redo $name. Nothing was changed." 5
   elif [ $MERGE_ANYWAY -eq 1 ]; then iterate note "$name" anyway
   else iterate gate "$name" || exit 14
   fi
@@ -451,15 +471,8 @@ Nothing was merged. Claude must update the work copy with the latest project fir
   iterate note "$name" merged "$(git -C "$main" rev-parse "$hash")"
 
   say "6/6 Finishing up..."
-  load_project_conf "$main"
-  if [ -f "$main/$DOCS_DIR/package.json" ]; then
-    ( cd "$main" && cmd_docs_build ) >/dev/null 2>&1 9>&- && ok "Docs website updated" || warn "Docs website could not be rebuilt (the old version stays online). Run: kit docs build"
-  fi
-  local after=0
-  if [ -x "$main/scripts/after-merge.sh" ]; then
-    say "    Running scripts/after-merge.sh ..."
-    ( cd "$main" && ./scripts/after-merge.sh ) 9>&- || after=$?
-  fi
+  go_live "$main"
+  local after="$LIVE_STEP"; [ "$after" = none ] && after=0
   iterate note "$name" after "$after"
   keep_runs "$main" "$wt" "$name" || warn "Some notes of the passes could not be kept in .kit/runs/$name/."
   review_drop "$main" "$name"
@@ -477,9 +490,62 @@ Nothing was merged. Claude must update the work copy with the latest project fir
     say "The app may still run the old version, or not run at all: check it now."
   fi
   [ -f "$main/.kit/runs/$name/usage.tsv" ] && say "Runs (logs in .kit/runs/$name/):" && sed 's/^/    /' "$main/.kit/runs/$name/usage.tsv"
-  say "UNDO: ask Claude \"undo the last feature\" (it will run: git revert -m 1 $hash)"
+  say "UNDO: ask Claude \"undo the last feature\" (it will run: kit undo $name, a git revert -m 1 $hash that puts the live app back too)"
   say "NEXT: check the live result, then: kit iterate handover $name --live ok|failed|to-publish|none \"<how it was checked>\""
   [ "$after" = 0 ] || exit 13
+}
+
+# ------------------------------------------------------------- undo, redo ---
+# Take a merged feature out, or put it back, in the code (git revert: nothing leaves the history) and live
+# (the same step as after a merge). lib/iterate.mjs says what to do, notes it, and says what was not done:
+# data stays as it is, and a push or a deployment is the owner's. Done only once somebody looked at the live app.
+cmd_turn() { # $1=undo|redo, then <name> [--script-safe|--code-only]
+  need_repo
+  local action="$1" name="" how="" usage="Usage: kit $1 <name> [--script-safe|--code-only]"; shift
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --script-safe|--code-only) how="$1";;
+      -*) die "Unknown option $1. $usage";;
+      *) [ -z "$name" ] || die "$usage"; name="$1";;
+    esac; shift
+  done
+  in_workcopy && die "Run this from the real project: leave the work copy first (ExitWorktree keep)."
+  local main plan; main="$(main_root)"
+  [ -n "$name" ] || { iterate turning "$action"; exit 1; }
+  project_lock "Nothing was changed" || true
+  git -C "$main" symbolic-ref -q HEAD >/dev/null || die "The real project is not on a normal branch (detached). Ask Claude to fix that first." 8
+  plan="$(iterate turning "$action" "$name" "$how")" || exit $?
+  if [ "$plan" = "done" ]; then
+    say "ALREADY DONE: '$name' is $([ "$action" = undo ] && echo "out of" || echo "back in") the real project, and the live app was looked at. Nothing was changed."; return 0
+  fi
+  local dirty; dirty="$(tracked_changes "$main")"
+  if [ -n "$dirty" ]; then
+    printf '%s\n' "$dirty" >&2
+    [ ! -e "$(git -C "$main" rev-parse --path-format=absolute --git-path REVERT_HEAD)" ] || die "A git revert was cut short here (see above). Take it back first: git revert --abort. Then again: kit $action $name" 7
+    die "The real project has changes not saved in git (listed above). Nothing was changed. Save them first: kit save --main \"...\"" 7
+  fi
+
+  if [ "${plan%% *}" = revert ]; then
+    say "1/2 Changing the code..."
+    mkdir -p "$main/.kit"; exclude_add ".kit/"
+    # shellcheck disable=SC2086
+    if ! git -C "$main" revert --no-edit ${plan#revert } >/dev/null 2>"$main/.kit/undo-error.txt" 9>&-; then
+      local files; files="$(git -C "$main" diff --name-only --diff-filter=U)"
+      git -C "$main" revert --abort 2>/dev/null
+      [ -z "$files" ] || die "OVERLAP: later work changed the same places as '$name':
+$(printf '%s\n' "$files" | sed 's/^/    /')
+Nothing was changed. Take the later feature out first, or make the change as a new feature." 3
+      cat "$main/.kit/undo-error.txt" >&2
+      die "git revert did not work (see above). Nothing was changed." 5
+    fi
+  else
+    say "1/2 The code was changed already: only the live app is left."
+  fi
+  iterate note-turn "$name" "$(git -C "$main" rev-parse "$([ "${plan%% *}" = revert ] && echo HEAD || echo "${plan#finish }")")" "$action" || die "The code was changed, but that could not be noted (see above). Run again: kit $action $name"
+  say "2/2 Putting it live..."
+  go_live "$main" "$how"
+  say ""
+  iterate turned "$name" "$LIVE_STEP" || exit $?
 }
 
 # ----------------------------------------------------------------- review ---
@@ -906,7 +972,7 @@ kit - homelab agent kit helper (normally used by Claude, not typed by you)
   kit update                 update the kit from GitHub and re-install
   kit status                 list work copies in progress
   kit features [--all] [--json]
-                             where every feature stands: in progress, blocked (needs you), to publish, live, undone
+                             where every feature stands: in progress, blocked (needs you), to publish, live, undo to finish, undone
   kit consult ...            delegate a read-only task (review, investigate, tests, compare, ask)
   kit docs url               show the docs website address
   kit docs update ["msg"]    after editing docs pages: rebuild the website and save them
@@ -929,6 +995,9 @@ Used by Claude / Codex during /feature, /consult and /init-project:
   kit iterate ...               the review passes, the agent's approval, the handover (see: kit iterate help)
   kit merge <name>              check the approval, test, then merge a work copy into the real project
   kit merge-anyway <name>       merge without the agent's approval, when the owner says so (asks first)
+  kit undo <name>               take a merged feature out again, in the code and live; then look at the live app
+  kit redo <name>               put it back, the same way
+      --script-safe | --code-only    for a feature that changed data: scripts/after-merge.sh was read and changes none | don't run it
   kit discard <name>            delete a work copy (real project untouched)
   kit homelab-docs              the session to tell when a change alters the homelab (HOMELAB_DOCS_SESSION), or none
   kit published                 note the current version as live (for the owner's deploy script, PUBLISH=manual)
@@ -955,6 +1024,7 @@ case "$sub" in
   iterate) cmd_iterate "$@";;
   merge) cmd_merge "$@";;
   merge-anyway) cmd_merge_anyway "$@";;
+  undo|redo) cmd_turn "$sub" "$@";;
   discard) cmd_discard "$@";;
   env-keys) cmd_env_keys "$@";;
   env-ensure) cmd_env_ensure "$@";;
